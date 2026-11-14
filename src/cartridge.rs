@@ -44,8 +44,8 @@ pub struct CartridgeHeader {
     pub has_rumble: bool,
 }
 
+/// Parses the cartridge header from raw ROM bytes.
 impl CartridgeHeader {
-    /// Parses the cartridge header from raw ROM bytes.
     fn from_bytes(data: &[u8]) -> Result<Self, String> {
         if data.len() < 0x0150 {
             return Err(format!(
