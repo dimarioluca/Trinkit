@@ -2,6 +2,9 @@ use slint::{ModelRc, SharedString, StandardListViewItem, VecModel};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::fs::read;
+
+use crate::cartridge::Cartridge;
 
 slint::include_modules!();
 
@@ -80,19 +83,49 @@ pub fn run() -> Result<(), slint::PlatformError> {
 
                     match scan_roms(&dir_path) {
                         Ok(found_roms) => {
-                            let items: Vec<StandardListViewItem> = found_roms
-                                .iter()
-                                .filter_map(|p| p.file_name())
-                                .map(|name| {
-                                    StandardListViewItem::from(SharedString::from(
-                                        name.to_string_lossy().as_ref(),
-                                    ))
-                                })
-                                .collect();
+                            let mut items = Vec::new();
+                            let mut valid_roms = Vec::new();
+                            let mut errors = Vec::new();
+
+                            for p in found_roms {
+                                match read(&p) {
+                                    Ok(rom_bytes) => {
+                                        match Cartridge::new(rom_bytes) {
+                                            Ok(cartridge) => {
+                                                let title = if cartridge.header.title.is_empty() {
+                                                    p.file_name()
+                                                        .unwrap_or_default()
+                                                        .to_string_lossy()
+                                                        .into_owned()
+                                                    } else {
+                                                        cartridge.header.title
+                                                    };
+
+                                                items.push(StandardListViewItem::from(SharedString::from(title)));
+                                                valid_roms.push(p);
+                                            }
+                                            Err(e) => {
+                                                errors.push(format!("{}: {}", p.display(), e));
+                                            }
+                                        }
+                                    }
+                                    Err(e) => {
+                                        errors.push(format!("{}: {}", p.display(), e));
+                                    }
+                                }
+                            }
+
+                            if !errors.is_empty() {
+                                show_error(
+                                    async_ui.clone(),
+                                    "Some roms failed to load",
+                                    errors.join("\n"),
+                                );
+                            }
 
                             async_model.set_vec(items);
-                            let is_empty = found_roms.is_empty();
-                            *async_paths.borrow_mut() = found_roms;
+                            let is_empty = valid_roms.is_empty();
+                            *async_paths.borrow_mut() = valid_roms;
 
                             ui.set_selected_index(if is_empty { -1 } else { 0 });
                         }
