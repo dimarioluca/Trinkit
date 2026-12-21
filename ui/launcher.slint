@@ -1,183 +1,220 @@
-import { Button, ScrollView } from "std-widgets.slint";
+import "./elements/PublicPixel.ttf";
+import { HorizontalBox, Button } from "std-widgets.slint";
 
-export component LauncherWindow inherits Window {
-    title: "Game Boy Emulator";
-    min-width: 640px;
-    min-height: 480px;
-    default-font-family: "sans-serif";
-    background: #1e1e24;
+component DmgBack inherits Rectangle {
+    in property <float> pixel-scale: 3.0;
 
-    in-out property <string> folder-path;
-    in-out property <[StandardListViewItem]> games;
-    in-out property <int> selected-index: -1;
-    in-out property <bool> busy: false;
+    width: img.source.width * root.pixel-scale * 1px;
+    height: img.source.height * root.pixel-scale * 1px;
 
+    img := Image {
+        width: 100%;
+        height: 100%;
+        source: @image-url("elements/DMG_back_3D.png");
+        image-rendering: pixelated;
+    }
+}
+
+component Cartridge inherits Rectangle {
+    in property <float> pixel-scale: 3.0;
+    in property <string> rom-title: "No ROM";
+
+    in property <length> bounce-height: 5px * root.pixel-scale;
+    in property <duration> bounce-speed: 2s;
+
+    width: img.source.width * root.pixel-scale * 1px;
+    height: img.source.height * root.pixel-scale * 1px;
+
+    img := Image {
+        width: 100%;
+        height: 100%;
+        source: @image-url("elements/Cartridge_3D.png");
+        image-rendering: pixelated;
+
+        y: -abs(sin(360deg * (animation-tick() / bounce-speed))) * bounce-height;
+
+        Text {
+            text: root.rom-title;
+            x: (21px / 3) * root.pixel-scale;
+            y: (20px / 3) * root.pixel-scale;
+            width: (133px / 3) * root.pixel-scale;
+            height: (36px / 3) * root.pixel-scale;
+
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: clip;
+
+            font-size: (
+                self.text.character-count > 20 ? 4.5px :
+                self.text.character-count > 10 ? 5px : 5.5px
+            ) * root.pixel-scale;
+        }
+    }
+}
+
+component DMGFront inherits Rectangle {
+    in property <float> pixel-scale: 3.0;
+    in property <bool> can-navigate: false;
+    in property <bool> enabled;
+    callback prev-rom();
+    callback next-rom();
     callback select-folder-clicked();
     callback start-emulator-clicked();
 
-    VerticalLayout {
-        padding: 16px;
-        spacing: 12px;
+    width: dmg.source.width * root.pixel-scale * 1px;
+    height: dmg.source.height * root.pixel-scale * 1px;
 
-        // Top bar: Titolo + pulsante di avvio
-        HorizontalLayout {
-            spacing: 12px;
-            alignment: space-between;
-
-            Text {
-                text: "Game Boy Emulator";
-                font-size: 20px;
-                font-weight: 700;
-                color: #ffffff;
-                vertical-alignment: center;
-            }
-
-            Button {
-                text: "▶ Avvia Gioco";
-                primary: true;
-                enabled: root.selected-index >= 0 && !root.busy;
-                clicked => { root.start-emulator-clicked(); }
-            }
+    dmg := Image {
+        width: 100%;
+        height: 100%;
+        source: @image-url("elements/DMG_front_3D.png");
+        image-rendering: pixelated;
+        cartridges := Image {
+            width: (162px / 3) * root.pixel-scale;
+            height: (163px / 3) * root.pixel-scale;
+            x: (63px / 3) * root.pixel-scale;
+            y: (69px / 3) * root.pixel-scale;
+            source: @image-url("elements/Mini_cartridge_3D.png");
+            image-rendering: pixelated;
+        }
+        Button {
+            opacity: 0;
+            width: (47px / 3) * root.pixel-scale;
+            height: (36px / 3) * root.pixel-scale;
+            x: (19px / 3) * root.pixel-scale;
+            y: (306px / 3) * root.pixel-scale;
+            enabled: root.can-navigate;
+            clicked => { root.prev-rom(); }
         }
 
-        // Griglia dei giochi all'interno di uno ScrollView
-        ScrollView {
-            vertical-stretch: 1;
-
-            VerticalLayout {
-                padding: 4px;
-                spacing: 16px;
-
-                if root.games.length == 0: Rectangle {
-                    height: 200px;
-                    border-radius: 8px;
-                    background: #282830;
-                    Text {
-                        text: root.folder-path == "" ? "Nessuna cartella selezionata. Seleziona una cartella per caricare le ROM." : "Nessun gioco Game Boy (.gb, .gbc) trovato nella cartella.";
-                        color: #888899;
-                        font-size: 14px;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
-                }
-
-                // Layout a griglia (flow-like wrapping con righe flessibili)
-                // Usiamo un contenitore flessibile con elementi responsive
-                for row[row-idx] in Math.ceil(root.games.length / 4): HorizontalLayout {
-                    spacing: 16px;
-                    alignment: start;
-
-                    for col[col-idx] in 4: Rectangle {
-                        property <int> game-idx: row-idx * 4 + col-idx;
-                        property <bool> is-valid: game-idx < root.games.length;
-                        property <bool> is-selected: is-valid && root.selected-index == game-idx;
-
-                        width: 135px;
-                        height: 175px;
-                        opacity: is-valid ? 1.0 : 0.0;
-                        border-radius: 8px;
-                        background: is-selected ? #3b4252 : (touch.has-hover ? #2e3440 : #25252d);
-                        border-width: is-selected ? 2px : 1px;
-                        border-color: is-selected ? #5e81ac : (touch.has-hover ? #4c566a : #353542);
-
-                        touch := TouchArea {
-                            enabled: is-valid && !root.busy;
-                            clicked => {
-                                root.selected-index = game-idx;
-                            }
-                            double-clicked => {
-                                root.selected-index = game-idx;
-                                root.start-emulator-clicked();
-                            }
-                        }
-
-                        VerticalLayout {
-                            padding: 8px;
-                            spacing: 6px;
-                            alignment: start;
-
-                            // Area Immagine / Placeholder
-                            Rectangle {
-                                width: 119px;
-                                height: 115px;
-                                border-radius: 6px;
-                                background: is-selected ? #434c5e : #1e1e24;
-                                clip: true;
-
-                                // Placeholder se non c'è immagine o icona cartuccia
-                                VerticalLayout {
-                                    alignment: center;
-                                    spacing: 4px;
-
-                                    Text {
-                                        text: "🎮";
-                                        font-size: 32px;
-                                        horizontal-alignment: center;
-                                    }
-
-                                    Text {
-                                        text: "GB";
-                                        font-size: 11px;
-                                        font-weight: 700;
-                                        color: #616e88;
-                                        horizontal-alignment: center;
-                                    }
-                                }
-                            }
-
-                            // Titolo del gioco
-                            Text {
-                                text: is-valid ? root.games[game-idx].text : "";
-                                font-size: 12px;
-                                font-weight: is-selected ? 700 : 500;
-                                color: is-selected ? #88c0d0 : #eceff4;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                                overflow: elide;
-                                wrap: no-wrap;
-                            }
-                        }
-                    }
-                }
-            }
+        Button {
+            opacity: 0;
+            width: (47px / 3) * root.pixel-scale;
+            height: (36px / 3) * root.pixel-scale;
+            x: (68px / 3) * root.pixel-scale;
+            y: (306px / 3) * root.pixel-scale;
+            enabled: root.can-navigate;
+            clicked => { root.next-rom(); }
         }
 
-        // Selettore della cartella compatto in basso
+        Button {
+            opacity: 0;
+            width: (47px / 3) * root.pixel-scale;
+            height: (36px / 3) * root.pixel-scale;
+            x: (96px / 3) * root.pixel-scale;
+            y: (388px / 3) * root.pixel-scale;
+            enabled: root.enabled;
+            clicked => { root.select-folder-clicked(); }
+        }
+
+        Button {
+            opacity: 0;
+            width: (47px / 3) * root.pixel-scale;
+            height: (36px / 3) * root.pixel-scale;
+            x: (146px / 3) * root.pixel-scale;
+            y: (388px / 3) * root.pixel-scale;
+            enabled: root.enabled;
+            clicked => { root.start-emulator-clicked(); }
+        }
+    }
+}
+
+export component LauncherWindow inherits Window {
+    preferred-width: 632px;
+    preferred-height: 429px;
+    min-width: 320px;
+    min-height: 220px;
+
+    in-out property <float> pixel-scale: Math.max(1.0, Math.min(root.width / 210.67px, root.height / 143px));
+    
+    in property <[StandardListViewItem]> games: [];
+    in-out property <int> selected-index: -1;
+    in-out property <bool> busy: false;
+    in-out property <string> folder-path: "";
+    
+    callback select-folder-clicked();
+    callback start-emulator-clicked();
+    
+    property <string> current-rom-title: (root.selected-index >= 0 && root.selected-index < root.games.length)
+        ? root.games[root.selected-index].text
+        : "Select Folder";
+
+    public function next-rom() {
+        if (root.games.length > 0 && !root.busy) {
+            root.selected-index = Math.mod(root.selected-index + 1, root.games.length);
+        }
+    }
+
+    public function prev-rom() {
+        if (root.games.length > 0 && !root.busy) {
+            root.selected-index = Math.mod(root.selected-index - 1 + root.games.length, root.games.length);
+        }
+    }
+
+    default-font-family: "Public Pixel";
+
+    forward-focus: key-handler;
+    key-handler := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.RightArrow) {
+                root.next-rom();
+                return accept;
+            }
+            if (event.text == Key.LeftArrow) {
+                root.prev-rom();
+                return accept;
+            }
+            if (event.text == Key.Return) {
+                root.start-emulator-clicked();
+                return accept;
+            }
+            if (event.text == Key.Tab) {
+                root.select-folder-clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    Rectangle {
+        width: 100%;
+        height: 100%;
+
         Rectangle {
-            height: 38px;
-            background: #25252d;
-            border-radius: 6px;
-            border-width: 1px;
-            border-color: #353542;
+            width: (204px + (20px / 3)) * root.pixel-scale;
+            height: 143px * root.pixel-scale;
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height;
 
             HorizontalLayout {
-                padding-left: 10px;
-                padding-right: 6px;
-                padding-top: 4px;
-                padding-bottom: 4px;
-                spacing: 8px;
-                alignment: center;
+                spacing: (20px / 3) * root.pixel-scale;
 
-                Text {
-                    text: "Cartella:";
-                    font-size: 11px;
-                    color: #888899;
-                    vertical-alignment: center;
+                VerticalLayout {
+                    alignment: end;
+
+                    HorizontalLayout {
+                        alignment: center;
+                        padding-left: 3px * root.pixel-scale;
+
+                        Cartridge {
+                            pixel-scale: root.pixel-scale;
+                            rom-title: root.current-rom-title;
+                        }
+                    }
+                        
+                    DmgBack {
+                        pixel-scale: root.pixel-scale;
+                    }
                 }
 
-                Text {
-                    text: root.folder-path != "" ? root.folder-path : "Nessuna cartella selezionata";
-                    font-size: 11px;
-                    color: root.folder-path != "" ? #d8dee9 : #5e657b;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
-                    overflow: elide;
-                }
-
-                Button {
-                    text: "Sfoglia...";
+                DMGFront {
+                    pixel-scale: root.pixel-scale;
+                    can-navigate: root.games.length > 1 && !root.busy;
                     enabled: !root.busy;
-                    clicked => { root.select-folder-clicked(); }
+                    prev-rom => { root.prev-rom(); }
+                    next-rom => { root.next-rom(); }
+                    select-folder-clicked => { root.select-folder-clicked(); }
+                    start-emulator-clicked => { root.start-emulator-clicked(); }
                 }
             }
         }

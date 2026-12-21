@@ -10,6 +10,60 @@ slint::include_modules!();
 
 use std::process::Command;
 
+fn calculate_rom_hashes<P: AsRef<Path>>(path: P) -> io::Result<RomHashes> {
+    let file = File::open(path)?;
+    let mut reader = BufReader::new(file);
+
+    let mut crc_hasher = Crc32Hasher::new();
+    let mut md5_hasher = Md5::new();
+    let mut buffer = [0u8; 8192];
+
+    loop {
+        let bytes_read = reader.read(&mut buffer)?;
+        if bytes_read == 0 {
+            break;
+        }
+        let chunk = &buffer[..bytes_read];
+        crc_hasher.update(chunk);
+        md5_hasher.update(chunk);
+    }
+
+    Ok(RomHashes {
+        crc32: format!("{:08X}", crc_hasher.finalize()),
+        md5: format!("{:X}", md5_hasher.finalize()),
+    })
+}
+
+/// searches for the hash in Libretro .dat file
+fn find_game_in_dat<P: AsRef<Path>>(dat_path: P, target_md5: &str) -> io::Result<Option<(String, Option<String>)>> {
+    let content = fs::read_to_string(dat_path)?;
+
+    let re_name = Regex::new(r#"name\s+"([^"]+)""#).unwrap();
+    let re_desc = Regex::new(r#"description\s+"([^"]+)""#).unwrap();
+    let re_rom_md5 = Regex::new(&format!(r"(?i)rom\s*\(.*?md5\s+{}", regex::escape(target_md5))).unwrap();
+
+    // Divide il file in blocchi 'game ('
+    for block in content.split("\ngame (").skip(1) {
+        if re_rom_md5.is_match(block) {
+            let name = re_name
+                .captures(block)
+                .and_then(|cap| cap.get(1))
+                .map(|m| m.as_str().to_string());
+
+            let description = re_desc
+                .captures(block)
+                .and_then(|cap| cap.get(1))
+                .map(|m| m.as_str().to_string());
+
+            if let Some(game_name) = name {
+                return Ok(Some((game_name, description)));
+            }
+        }
+    }
+
+    Ok(None)
+}
+
 fn show_error(weak_ui: slint::Weak<LauncherWindow>, title: &str, description: String) {
     let Some(ui) = weak_ui.upgrade() else {
         return;
