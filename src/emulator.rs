@@ -14,10 +14,11 @@ use winit::dpi::LogicalSize;
 use winit::event::{ElementState, Event, KeyEvent, WindowEvent};
 use winit::event_loop::EventLoop;
 use winit::keyboard::{KeyCode, PhysicalKey};
-use winit::window::WindowBuilder;
+use winit::window::{Fullscreen, WindowBuilder};
 
+pub(crate) const STICK_DEADZONE: f32 = 0.5;
 
-pub fn run(rom_path: &str) -> Result<(), String> {
+pub fn run(rom_path: &str, start_fullscreen: bool) -> Result<(), String> {
     // Read all bytes from the ROM file into memory
     let rom_bytes = fs::read(rom_path)
     .map_err(|e| format!("Reading error {rom_path}: {e}"))?;
@@ -80,6 +81,7 @@ pub fn run(rom_path: &str) -> Result<(), String> {
             .with_title(format!("Game Boy - {}", cartridge.header.title))
             .with_inner_size(LogicalSize::new(GB_WIDTH as f64 * SCALE, GB_HEIGHT as f64 * SCALE))
             .with_min_inner_size(LogicalSize::new(GB_WIDTH as f64, GB_HEIGHT as f64))
+            .with_fullscreen(start_fullscreen.then_some(Fullscreen::Borderless(None)))
             .build(&event_loop)
             .map_err(|e| format!("Window: {e}"))?,
     );
@@ -114,7 +116,6 @@ pub fn run(rom_path: &str) -> Result<(), String> {
     let mut stick_right = false;
     let mut stick_up = false;
     let mut stick_down = false;
-    const STICK_DEADZONE: f32 = 0.5;
 
     // Track the first connected gamepad for rumble targeting
     let mut active_gamepad: Option<GamepadId> = None;
@@ -146,7 +147,15 @@ pub fn run(rom_path: &str) -> Result<(), String> {
                 },
                 ..
             } => {
-                if !repeat {
+                if key_code == KeyCode::F11 {
+                    if state == ElementState::Pressed && !repeat {
+                        let next = match window.fullscreen() {
+                            Some(_) => None,
+                            None => Some(Fullscreen::Borderless(None)),
+                        };
+                        window.set_fullscreen(next);
+                    }
+                } else if !repeat {
                     if let Some(key) = map_key_code(key_code) {
                         match state {
                             ElementState::Pressed => bus.joypad.key_down(key, &mut bus.if_flag),
@@ -365,7 +374,7 @@ fn map_key_code(key_code: KeyCode) -> Option<JoypadKey> {
 }
 
 /// Maps a gamepad button from `gilrs` to a corresponding Game Boy [`JoypadKey`].
-fn map_gamepad_button(button: Button) -> Option<JoypadKey> {
+pub(crate) fn map_gamepad_button(button: Button) -> Option<JoypadKey> {
     match button {
         Button::DPadUp => Some(JoypadKey::Up),
         Button::DPadDown => Some(JoypadKey::Down),

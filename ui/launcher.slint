@@ -1,5 +1,270 @@
 import "./elements/PublicPixel.ttf";
-import { HorizontalBox, Button } from "std-widgets.slint";
+
+export struct GameEntry {
+    title: string,
+    cover: image,
+    screen: image,
+    backdrop: image,
+    accent: color,
+    has-cover: bool,
+    has-backdrop: bool,
+}
+
+export struct PadIcons {
+    dpad: image,
+    a: image,
+    x: image,
+    view: image,
+    options: image,
+}
+
+export enum Control {
+    none,
+    left,
+    right,
+    a,
+    select,
+    start,
+}
+
+global Motion {
+    pure public function progress(start: duration, now: duration, length: duration) -> float {
+        return Math.clamp((now - start) / length, 0, 1);
+    }
+
+    pure public function ease-out(t: float) -> float {
+        return 1 - (1 - t) * (1 - t) * (1 - t);
+    }
+
+    pure public function ease-in-out(t: float) -> float {
+        return t < 0.5 ? 4 * t * t * t : 1 - 4 * (1 - t) * (1 - t) * (1 - t);
+    }
+
+    pure public function bounce-out(t: float) -> float {
+        return t < 0.3636 ? 7.5625 * t * t :
+            t < 0.7273 ? 7.5625 * (t - 0.5455) * (t - 0.5455) + 0.75 :
+            t < 0.9091 ? 7.5625 * (t - 0.8182) * (t - 0.8182) + 0.9375 :
+            7.5625 * (t - 0.9545) * (t - 0.9545) + 0.9844;
+    }
+}
+
+component PixelText inherits Rectangle {
+    in property <float> pixel-scale: 3.0;
+    in property <string> text;
+    in property <length> font-size;
+
+    height: label.preferred-height;
+
+    Text {
+        x: label.x + 0.8px * root.pixel-scale;
+        y: label.y + 0.8px * root.pixel-scale;
+        width: label.width;
+        text: root.text;
+        color: #00000070;
+        font-size: root.font-size;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+
+    label := Text {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        text: root.text;
+        color: #f4f1e4;
+        font-size: root.font-size;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+}
+
+component Backdrop inherits Rectangle {
+    in property <GameEntry> game;
+    in property <bool> show-cover: false;
+    in property <image> pattern;
+    in property <duration> now;
+
+    property <bool> show-snapshot: root.show-cover && root.game.has-backdrop;
+    property <float> snapshot-scale: 1.12 * Math.max(root.width / 160px, root.height / 144px);
+
+    background: root.show-cover ? root.game.accent : #4f5963;
+    clip: true;
+    animate background { duration: 300ms; easing: ease-in-out; }
+
+    Image {
+        width: 100%;
+        height: 100%;
+        source: root.pattern;
+        image-rendering: pixelated;
+        horizontal-tiling: repeat;
+        vertical-tiling: repeat;
+        opacity: root.show-snapshot ? 0 : 1;
+        animate opacity { duration: 400ms; }
+    }
+
+    Image {
+        width: 160px * root.snapshot-scale;
+        height: 144px * root.snapshot-scale;
+        x: (root.width - self.width) * (0.5 + 0.5 * sin(360deg * (root.now / 47s)));
+        y: (root.height - self.height) * (0.5 + 0.5 * cos(360deg * (root.now / 61s)));
+        source: root.game.backdrop;
+        image-rendering: pixelated;
+        image-fit: fill;
+        opacity: root.show-snapshot ? 1 : 0;
+        animate opacity { duration: 400ms; }
+    }
+}
+
+component Pressable inherits TouchArea {
+    in property <float> pixel-scale: 3.0;
+    in property <int> clip-width;
+    in property <int> clip-height;
+    in property <int> clip-x;
+    in property <int> clip-y;
+    in property <bool> triggered: false;
+    out property <bool> down: root.triggered || (root.enabled && root.pressed);
+    out property <length> sink: root.down ? 1px * root.pixel-scale : 0px;
+    out property <color> shade: root.down ? #00000058 :
+        root.enabled && root.has-hover ? #ffffff40 : transparent;
+
+    width: root.clip-width * 1px * root.pixel-scale;
+    height: root.clip-height * 1px * root.pixel-scale;
+    mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+
+    if root.down: Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #c5ccb8;
+    }
+
+    if root.down: Image {
+        y: root.sink;
+        width: 100%;
+        height: 100%;
+        source: @image-url("elements/DMG_front_3D.png");
+        source-clip-x: root.clip-x;
+        source-clip-y: root.clip-y;
+        source-clip-width: root.clip-width;
+        source-clip-height: root.clip-height;
+        image-rendering: pixelated;
+        image-fit: fill;
+    }
+
+    @children
+}
+
+component PadArm inherits Pressable {
+    in property <length> shade-x: 0px;
+
+    clip-width: 11;
+    clip-height: 10;
+
+    Rectangle {
+        x: root.shade-x;
+        y: 1px * root.pixel-scale + root.sink;
+        width: 10px * root.pixel-scale;
+        height: 8px * root.pixel-scale;
+        background: root.shade;
+    }
+}
+
+component RoundButton inherits Pressable {
+    clip-width: 15;
+    clip-height: 15;
+
+    Rectangle {
+        x: 1px * root.pixel-scale;
+        y: 1px * root.pixel-scale + root.sink;
+        width: 13px * root.pixel-scale;
+        height: 13px * root.pixel-scale;
+        border-radius: 6px * root.pixel-scale;
+        background: root.shade;
+    }
+}
+
+component PillButton inherits Pressable {
+    clip-width: 13;
+    clip-height: 10;
+
+    for row[index] in [
+        { offset: 9, span: 3 },
+        { offset: 8, span: 4 },
+        { offset: 6, span: 6 },
+        { offset: 4, span: 6 },
+        { offset: 3, span: 6 },
+        { offset: 1, span: 6 },
+        { offset: 1, span: 4 },
+        { offset: 1, span: 3 },
+    ]: Rectangle {
+        x: row.offset * 1px * root.pixel-scale;
+        y: (index + 1) * 1px * root.pixel-scale + root.sink;
+        width: row.span * 1px * root.pixel-scale;
+        height: 1px * root.pixel-scale;
+        background: root.shade;
+    }
+}
+
+component Hint inherits TouchArea {
+    in property <string> key;
+    in property <string> label;
+    in property <image> pad-icon;
+    in property <bool> gamepad: false;
+    in property <bool> lit: true;
+    in property <length> font-size;
+
+    property <bool> highlighted: root.has-hover && root.enabled;
+
+    mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+
+    HorizontalLayout {
+        spacing: root.font-size * 0.75;
+
+        VerticalLayout {
+            alignment: center;
+
+            if !root.gamepad: Rectangle {
+                background: root.highlighted ? #f4f1e4 : #c5ccb8;
+
+                HorizontalLayout {
+                    padding: root.font-size * 0.4;
+
+                    Text {
+                        text: root.key;
+                        color: #1b1d24;
+                        font-size: root.font-size;
+                    }
+                }
+            }
+
+            if root.gamepad: Image {
+                width: root.font-size * 13 / 8;
+                height: root.font-size * 13 / 8;
+                source: root.pad-icon;
+                image-rendering: pixelated;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                HorizontalLayout {
+                    Text {
+                        text: root.label;
+                        color: root.highlighted ? #f4f1e4 : root.lit ? #b4b4ac : #626873;
+                        font-size: root.font-size;
+                    }
+                }
+
+                if !root.lit: Rectangle {
+                    width: 100%;
+                    height: root.font-size / 8;
+                    background: #9a4f50;
+                }
+            }
+        }
+    }
+}
 
 component DmgBack inherits Rectangle {
     in property <float> pixel-scale: 3.0;
@@ -13,49 +278,242 @@ component DmgBack inherits Rectangle {
         source: @image-url("elements/DMG_back_3D.png");
         image-rendering: pixelated;
     }
+
+    @children
+
+    Image {
+        width: 100%;
+        height: 100%;
+        source: @image-url("elements/DMG_back_shell_3D.png");
+        image-rendering: pixelated;
+    }
 }
 
 component Cartridge inherits Rectangle {
     in property <float> pixel-scale: 3.0;
-    in property <string> rom-title: "No ROM";
-
-    in property <length> bounce-height: 5px * root.pixel-scale;
-    in property <duration> bounce-speed: 2s;
+    in property <GameEntry> game;
+    in property <bool> show-cover: false;
 
     width: img.source.width * root.pixel-scale * 1px;
     height: img.source.height * root.pixel-scale * 1px;
+
+    Rectangle {
+        x: 5.5px * root.pixel-scale;
+        y: 22.5px * root.pixel-scale;
+        width: 47px * root.pixel-scale;
+        height: 47px * root.pixel-scale;
+        background: #e6e1cd;
+        clip: true;
+
+        Image {
+            width: 100%;
+            height: 100%;
+            source: root.game.cover;
+            image-fit: cover;
+            opacity: root.show-cover ? 1 : 0;
+        }
+
+        if !root.show-cover: Text {
+            x: 3px * root.pixel-scale;
+            y: 3px * root.pixel-scale;
+            width: parent.width - 6px * root.pixel-scale;
+            height: parent.height - 6px * root.pixel-scale;
+            text: root.game.title;
+            color: #2b2930;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+            font-size: Math.clamp(41 / Math.max(1, self.text.character-count), 10 / 3, 16 / 3)
+                * 1px * root.pixel-scale;
+        }
+    }
 
     img := Image {
         width: 100%;
         height: 100%;
         source: @image-url("elements/Cartridge_3D.png");
         image-rendering: pixelated;
+    }
 
-        y: -abs(sin(360deg * (animation-tick() / bounce-speed))) * bounce-height;
+    if root.show-cover: Text {
+        text: root.game.title;
+        color: #1b1d24;
+        x: 9.5px * root.pixel-scale;
+        y: (20px / 3) * root.pixel-scale;
+        width: 39px * root.pixel-scale;
+        height: (36px / 3) * root.pixel-scale;
+
+        wrap: word-wrap;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+
+        font-size: (
+            self.text.character-count > 22 ? 8px / 3 :
+            self.text.character-count > 8 ? 10px / 3 : 4.5px
+        ) * root.pixel-scale;
+    }
+}
+
+component MiniCartridge inherits Rectangle {
+    in property <float> pixel-scale: 3.0;
+    in property <float> offset: 0;
+    in property <GameEntry> game;
+    in property <bool> has-game: false;
+    in property <bool> show-cover: false;
+
+    property <float> shrink: Math.min(1, Math.abs(root.offset) / 0.3);
+    property <float> sprite-scale: root.pixel-scale * (1 - root.shrink * 2 / 15);
+
+    x: (27px + root.offset * 40.5px) * root.pixel-scale - self.width / 2;
+    y: 26.5px * root.pixel-scale - self.height / 2;
+    width: 38px * root.sprite-scale;
+    height: 45px * root.sprite-scale;
+
+    Rectangle {
+        x: 3.5px * root.sprite-scale;
+        y: 3.5px * root.sprite-scale;
+        width: 31px * root.sprite-scale;
+        height: 31px * root.sprite-scale;
+        background: #b9dfa6;
+
+        if root.show-cover: Image {
+            x: 0.5px * root.sprite-scale;
+            y: 0.5px * root.sprite-scale;
+            width: 30px * root.sprite-scale;
+            height: 30px * root.sprite-scale;
+            source: root.game.screen;
+            image-rendering: pixelated;
+        }
+
+        if root.has-game && !root.show-cover: Text {
+            text: "?";
+            color: #1f3b2d;
+            font-size: 16px * root.sprite-scale;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    Image {
+        width: 100%;
+        height: 100%;
+        source: @image-url("elements/Mini_cartridge_3D.png");
+        source-clip-x: 8;
+        source-clip-y: 4;
+        source-clip-width: 38;
+        source-clip-height: 45;
+        image-rendering: pixelated;
+        image-fit: fill;
+    }
+}
+
+component LoadingScreen inherits Rectangle {
+    in property <float> pixel-scale: 3.0;
+    in property <GameEntry> game;
+    in property <bool> show-cover: false;
+    in property <duration> elapsed;
+
+    property <int> segments: 12;
+    property <float> drop: Math.round(Motion.progress(0ms, root.elapsed, 260ms) * 12) / 12;
+    property <int> filled: Math.round(Motion.progress(180ms, root.elapsed, 700ms) * root.segments);
+    property <int> title-length: root.game.title.character-count;
+    property <length> cover-height: root.show-cover ? 60px * root.pixel-scale : 0px;
+
+    background: #b9dfa6;
+    clip: true;
+
+    content := Rectangle {
+        property <length> drop-distance: (1 - root.drop)
+            * (self.y + root.cover-height + 16px * root.pixel-scale);
+
+        width: 200px * root.pixel-scale;
+        height: root.cover-height + 46px * root.pixel-scale;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+
+        if root.show-cover: Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: -content.drop-distance;
+            width: 49px * root.pixel-scale;
+            height: 49px * root.pixel-scale;
+            background: #1f3b2d;
+
+            Image {
+                x: 2px * root.pixel-scale;
+                y: 2px * root.pixel-scale;
+                width: 45px * root.pixel-scale;
+                height: 45px * root.pixel-scale;
+                source: root.game.screen;
+                image-rendering: pixelated;
+            }
+        }
 
         Text {
-            text: root.rom-title;
-            x: (21px / 3) * root.pixel-scale;
-            y: (20px / 3) * root.pixel-scale;
-            width: (133px / 3) * root.pixel-scale;
-            height: (36px / 3) * root.pixel-scale;
-
+            y: root.cover-height - content.drop-distance;
+            width: 100%;
+            height: 16px * root.pixel-scale;
+            text: root.game.title;
+            color: #1f3b2d;
             wrap: word-wrap;
             horizontal-alignment: center;
             vertical-alignment: center;
-            overflow: clip;
+            overflow: elide;
+            font-size: (root.title-length <= 18 ? 32px / 3 : root.title-length <= 25 ? 8px : 16px / 3)
+                * root.pixel-scale;
+        }
 
-            font-size: (
-                self.text.character-count > 20 ? 4.5px :
-                self.text.character-count > 10 ? 5px : 5.5px
-            ) * root.pixel-scale;
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: root.cover-height + 22px * root.pixel-scale;
+            width: (root.segments * 8 + 3) * 1px * root.pixel-scale;
+            height: 11px * root.pixel-scale;
+            background: #1f3b2d;
+
+            Rectangle {
+                x: 1px * root.pixel-scale;
+                y: 1px * root.pixel-scale;
+                width: parent.width - 2px * root.pixel-scale;
+                height: parent.height - 2px * root.pixel-scale;
+                background: #b9dfa6;
+            }
+
+            for index in root.filled: Rectangle {
+                x: (2 + index * 8) * 1px * root.pixel-scale;
+                y: 2px * root.pixel-scale;
+                width: 7px * root.pixel-scale;
+                height: 7px * root.pixel-scale;
+                background: #3f6e4c;
+            }
+        }
+
+        Text {
+            y: root.cover-height + 38px * root.pixel-scale;
+            width: 100%;
+            height: 8px * root.pixel-scale;
+            text: "LOADING";
+            color: #3f6e4c;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-size: (16px / 3) * root.pixel-scale;
         }
     }
 }
 
 component DMGFront inherits Rectangle {
     in property <float> pixel-scale: 3.0;
+    in property <GameEntry> game;
+    in property <GameEntry> outgoing-game;
+    in property <bool> has-game: false;
+    in property <bool> show-cover: false;
+    in property <bool> outgoing-cover: false;
+    in property <float> transition: 1;
+    in property <int> direction: 1;
+    in property <duration> lit-time: 0ms;
+    in property <Control> flashed: Control.none;
     in property <bool> can-navigate: false;
+    in property <bool> can-start: false;
     in property <bool> enabled;
     callback prev-rom();
     callback next-rom();
@@ -70,84 +528,233 @@ component DMGFront inherits Rectangle {
         height: 100%;
         source: @image-url("elements/DMG_front_3D.png");
         image-rendering: pixelated;
-        cartridges := Image {
-            width: (162px / 3) * root.pixel-scale;
-            height: (163px / 3) * root.pixel-scale;
-            x: (63px / 3) * root.pixel-scale;
-            y: (69px / 3) * root.pixel-scale;
-            source: @image-url("elements/Mini_cartridge_3D.png");
-            image-rendering: pixelated;
+
+        Rectangle {
+            x: 21px * root.pixel-scale;
+            y: 23px * root.pixel-scale;
+            width: 54px * root.pixel-scale;
+            height: 54px * root.pixel-scale;
+            clip: true;
+
+            Image {
+                width: 100%;
+                height: 100%;
+                source: @image-url("elements/Mini_cartridge_3D.png");
+                image-rendering: pixelated;
+                visible: root.transition >= 1;
+            }
+
+            if root.transition < 1: MiniCartridge {
+                pixel-scale: root.pixel-scale;
+                offset: -root.direction * (1 + root.transition);
+            }
+
+            if root.transition < 1: MiniCartridge {
+                pixel-scale: root.pixel-scale;
+                offset: root.direction * (2 - root.transition);
+            }
+
+            if root.transition < 1: MiniCartridge {
+                pixel-scale: root.pixel-scale;
+                offset: -root.direction * root.transition;
+                game: root.outgoing-game;
+                has-game: true;
+                show-cover: root.outgoing-cover;
+            }
+
+            MiniCartridge {
+                pixel-scale: root.pixel-scale;
+                offset: root.direction * (1 - root.transition);
+                game: root.game;
+                has-game: root.has-game;
+                show-cover: root.show-cover;
+            }
+
+            if root.lit-time > 0ms: Rectangle {
+                width: 100%;
+                height: 100%;
+                background: root.lit-time < 80ms ? #f2ffe4 : #b9dfa6;
+            }
         }
-        Button {
-            opacity: 0;
-            width: (47px / 3) * root.pixel-scale;
-            height: (36px / 3) * root.pixel-scale;
-            x: (19px / 3) * root.pixel-scale;
-            y: (306px / 3) * root.pixel-scale;
+
+        PadArm {
+            pixel-scale: root.pixel-scale;
+            clip-x: 7;
+            clip-y: 103;
+            x: 7px * root.pixel-scale;
+            y: 103px * root.pixel-scale;
+            shade-x: 1px * root.pixel-scale;
+            triggered: root.flashed == Control.left;
             enabled: root.can-navigate;
             clicked => { root.prev-rom(); }
         }
 
-        Button {
-            opacity: 0;
-            width: (47px / 3) * root.pixel-scale;
-            height: (36px / 3) * root.pixel-scale;
-            x: (68px / 3) * root.pixel-scale;
-            y: (306px / 3) * root.pixel-scale;
+        PadArm {
+            pixel-scale: root.pixel-scale;
+            clip-x: 26;
+            clip-y: 103;
+            x: 26px * root.pixel-scale;
+            y: 103px * root.pixel-scale;
+            triggered: root.flashed == Control.right;
             enabled: root.can-navigate;
             clicked => { root.next-rom(); }
         }
 
-        Button {
-            opacity: 0;
-            width: (47px / 3) * root.pixel-scale;
-            height: (36px / 3) * root.pixel-scale;
-            x: (96px / 3) * root.pixel-scale;
-            y: (388px / 3) * root.pixel-scale;
+        RoundButton {
+            pixel-scale: root.pixel-scale;
+            clip-x: 74;
+            clip-y: 93;
+            x: 74px * root.pixel-scale;
+            y: 93px * root.pixel-scale;
+            triggered: root.flashed == Control.a;
+            enabled: root.can-start;
+            clicked => { root.start-emulator-clicked(); }
+        }
+
+        PillButton {
+            pixel-scale: root.pixel-scale;
+            clip-x: 33;
+            clip-y: 130;
+            x: 33px * root.pixel-scale;
+            y: 130px * root.pixel-scale;
+            triggered: root.flashed == Control.select;
             enabled: root.enabled;
             clicked => { root.select-folder-clicked(); }
         }
 
-        Button {
-            opacity: 0;
-            width: (47px / 3) * root.pixel-scale;
-            height: (36px / 3) * root.pixel-scale;
-            x: (146px / 3) * root.pixel-scale;
-            y: (388px / 3) * root.pixel-scale;
-            enabled: root.enabled;
+        PillButton {
+            pixel-scale: root.pixel-scale;
+            clip-x: 50;
+            clip-y: 130;
+            x: 50px * root.pixel-scale;
+            y: 130px * root.pixel-scale;
+            triggered: root.flashed == Control.start;
+            enabled: root.can-start;
             clicked => { root.start-emulator-clicked(); }
         }
     }
 }
 
 export component LauncherWindow inherits Window {
-    preferred-width: 632px;
-    preferred-height: 429px;
-    min-width: 320px;
-    min-height: 220px;
+    title: "GB Emulator";
+    preferred-width: 672px;
+    preferred-height: 522px;
+    min-width: 448px;
+    min-height: 348px;
 
-    in-out property <float> pixel-scale: Math.max(1.0, Math.min(root.width / 210.67px, root.height / 143px));
-    
-    in property <[StandardListViewItem]> games: [];
+    property <float> device-scale: 1px / 1phx;
+    property <float> text-scale: Math.max(1.0, Math.min(root.width / 224px, root.height / 174px));
+    property <float> pixel-scale: root.text-scale <= 3 ? root.text-scale :
+        Math.max(3, Math.round(0.82 * root.text-scale * root.device-scale) / root.device-scale);
+
+    in property <[GameEntry]> games: [];
+    in property <image> backdrop-pattern;
+    in property <PadIcons> pad-icons;
+    in property <string> placeholder: "Select Folder";
     in-out property <int> selected-index: -1;
     in-out property <bool> busy: false;
-    in-out property <string> folder-path: "";
-    
+    in-out property <bool> covers-enabled: false;
+    in-out property <bool> sound-enabled: true;
+    in-out property <bool> gamepad-active: false;
+    out property <bool> launching: false;
+    out property <bool> focused: key-handler.has-focus;
+
     callback select-folder-clicked();
     callback start-emulator-clicked();
-    
-    property <string> current-rom-title: (root.selected-index >= 0 && root.selected-index < root.games.length)
-        ? root.games[root.selected-index].text
-        : "Select Folder";
+    callback toggle-covers-clicked();
+    callback toggle-sound-clicked();
+    callback selection-changed();
+    callback moved(direction: int);
+    callback toggle-fullscreen-clicked();
+
+    property <bool> interactive: !root.busy && !root.launching;
+    property <bool> has-game: root.selected-index >= 0 && root.selected-index < root.games.length;
+    property <GameEntry> current-game: root.has-game
+        ? root.games[root.selected-index]
+        : { title: root.placeholder, has-cover: false };
+    property <bool> show-cover: root.covers-enabled && root.has-game && root.current-game.has-cover;
+    property <length> small-font: Math.max(8px, (8px / 3) * root.text-scale);
+
+    property <duration> now: animation-tick();
+
+    property <GameEntry> outgoing-game;
+    property <bool> outgoing-cover: false;
+    property <int> direction: 1;
+    property <duration> transition-start: -1s;
+    property <float> transition: Motion.ease-out(Motion.progress(root.transition-start, root.now, 320ms));
+
+    property <bool> intro-started: false;
+    property <duration> intro-start: 0ms;
+    property <float> intro: root.intro-started ? Motion.progress(root.intro-start, root.now, 900ms) : 0;
+    property <float> rise: Motion.ease-out(Math.min(1, root.intro / 0.55));
+    property <float> landing: Motion.bounce-out(Math.clamp((root.intro - 0.35) / 0.65, 0, 1));
+
+    property <duration> launch-start: 0ms;
+    property <duration> launch-time: root.launching ? root.now - root.launch-start : 0ms;
+    property <float> zoom-progress: Motion.progress(760ms, root.launch-time, 520ms);
+    property <float> full-zoom: 1.02 * Math.max(root.width, root.height) / (54px * root.pixel-scale);
+    property <float> zoom: Math.pow(root.full-zoom, Motion.ease-in-out(root.zoom-progress));
+    property <float> zoom-shift: (root.zoom - 1) / (root.full-zoom - 1);
+    property <float> scene-scale: root.pixel-scale * root.zoom;
+    property <float> overlay-opacity: root.rise * (1 - Math.min(1, root.zoom-progress * 4));
+    property <float> insertion: root.launching ? 1 : 0;
+    property <float> bounce-strength: root.launching ? 0 : 1;
+    property <duration> bounce-speed: 1250ms;
+    property <length> bounce-height: 2.5px * root.pixel-scale;
+    property <length> cartridge-lift: root.bounce-strength * root.bounce-height
+        * (0.5 - 0.5 * cos(360deg * (root.now / root.bounce-speed)));
+
+    property <Control> flashed: Control.none;
+
+    animate insertion { duration: 550ms; easing: ease-in; }
+    animate bounce-strength { duration: 150ms; easing: ease-out; }
+
+    changed selected-index => { root.selection-changed(); }
+
+    Timer {
+        interval: 130ms;
+        running: root.flashed != Control.none;
+        triggered => { root.flashed = Control.none; }
+    }
+
+    public function flash(control: Control) {
+        root.flashed = control;
+    }
+
+    public function begin-intro() {
+        root.intro-start = animation-tick();
+        root.intro-started = true;
+    }
+
+    public function begin-launch() {
+        root.launch-start = animation-tick();
+        root.launching = true;
+    }
+
+    public function cancel-launch() {
+        root.launching = false;
+    }
+
+    function begin-transition(direction: int) {
+        root.outgoing-game = root.current-game;
+        root.outgoing-cover = root.show-cover;
+        root.direction = direction;
+        root.transition-start = animation-tick();
+        root.moved(direction);
+    }
 
     public function next-rom() {
-        if (root.games.length > 0 && !root.busy) {
+        if (root.games.length > 1 && root.interactive) {
+            root.flash(Control.right);
+            root.begin-transition(1);
             root.selected-index = Math.mod(root.selected-index + 1, root.games.length);
         }
     }
 
     public function prev-rom() {
-        if (root.games.length > 0 && !root.busy) {
+        if (root.games.length > 1 && root.interactive) {
+            root.flash(Control.left);
+            root.begin-transition(-1);
             root.selected-index = Math.mod(root.selected-index - 1 + root.games.length, root.games.length);
         }
     }
@@ -157,6 +764,7 @@ export component LauncherWindow inherits Window {
     forward-focus: key-handler;
     key-handler := FocusScope {
         key-pressed(event) => {
+            root.gamepad-active = false;
             if (event.text == Key.RightArrow) {
                 root.next-rom();
                 return accept;
@@ -165,58 +773,249 @@ export component LauncherWindow inherits Window {
                 root.prev-rom();
                 return accept;
             }
+            if (event.repeat) {
+                return reject;
+            }
+            if (event.text == Key.F11) {
+                root.toggle-fullscreen-clicked();
+                return accept;
+            }
             if (event.text == Key.Return) {
+                root.flash(Control.start);
                 root.start-emulator-clicked();
                 return accept;
             }
             if (event.text == Key.Tab) {
+                root.flash(Control.select);
                 root.select-folder-clicked();
+                return accept;
+            }
+            if (event.text == "c" || event.text == "C") {
+                root.toggle-covers-clicked();
+                return accept;
+            }
+            if (event.text == "m" || event.text == "M") {
+                root.toggle-sound-clicked();
                 return accept;
             }
             return reject;
         }
     }
+
     Rectangle {
         width: 100%;
         height: 100%;
+        background: #1b1d24;
+
+        if root.transition < 1: Backdrop {
+            width: 100%;
+            height: 100%;
+            game: root.outgoing-game;
+            show-cover: root.outgoing-cover;
+            pattern: root.backdrop-pattern;
+            now: root.now;
+        }
+
+        Backdrop {
+            width: 100%;
+            height: 100%;
+            game: root.current-game;
+            show-cover: root.show-cover;
+            pattern: root.backdrop-pattern;
+            now: root.now;
+            opacity: root.transition;
+        }
 
         Rectangle {
-            width: (204px + (20px / 3)) * root.pixel-scale;
-            height: 143px * root.pixel-scale;
-            x: (parent.width - self.width) / 2;
-            y: parent.height - self.height;
+            width: 100%;
+            height: 100%;
+            background: @linear-gradient(180deg, #ffffff18 0%, #00000000 45%, #00000048 100%);
+        }
 
-            HorizontalLayout {
-                spacing: (20px / 3) * root.pixel-scale;
+        PixelText {
+            pixel-scale: root.text-scale;
+            x: 6px * root.text-scale;
+            y: 5px * root.text-scale;
+            width: parent.width - 12px * root.text-scale;
+            font-size: (16px / 3) * root.text-scale;
+            text: root.current-game.title;
+            opacity: root.overlay-opacity;
+        }
 
-                VerticalLayout {
-                    alignment: end;
+        if root.has-game: PixelText {
+            pixel-scale: root.text-scale;
+            x: 6px * root.text-scale;
+            y: 13px * root.text-scale;
+            width: parent.width - 12px * root.text-scale;
+            font-size: root.small-font;
+            text: (root.selected-index + 1) + "/" + root.games.length;
+            opacity: root.overlay-opacity;
+        }
 
-                    HorizontalLayout {
-                        alignment: center;
-                        padding-left: 3px * root.pixel-scale;
+        scene := Rectangle {
+            property <length> slide-left: self.x + 90px * root.scene-scale;
+            property <length> slide-right: 100px * root.scene-scale;
+            property <length> resting-width: (204px + (20px / 3)) * root.pixel-scale;
+            property <length> resting-x: (parent.width - self.resting-width) / 2;
+            property <length> resting-y: parent.height - 11px * root.text-scale - 143px * root.pixel-scale
+                + (1 - root.rise) * 150px * root.pixel-scale;
+            property <length> screen-x: self.resting-x + self.resting-width - 54px * root.pixel-scale;
+            property <length> screen-y: self.resting-y + 50px * root.pixel-scale;
 
-                        Cartridge {
-                            pixel-scale: root.pixel-scale;
-                            rom-title: root.current-rom-title;
-                        }
-                    }
-                        
-                    DmgBack {
-                        pixel-scale: root.pixel-scale;
-                    }
+            width: self.resting-width * root.zoom;
+            height: 143px * root.scene-scale;
+            x: self.screen-x + (parent.width / 2 - self.screen-x) * root.zoom-shift
+                - self.width + 54px * root.scene-scale;
+            y: self.screen-y + (parent.height / 2 - self.screen-y) * root.zoom-shift
+                - 50px * root.scene-scale;
+
+            DmgBack {
+                pixel-scale: root.scene-scale;
+                x: 0px;
+                y: parent.height - self.height;
+
+                if root.transition < 1: Cartridge {
+                    x: 22px * root.scene-scale - root.direction * root.transition
+                        * (root.direction > 0 ? scene.slide-left : scene.slide-right);
+                    y: -self.height - root.cartridge-lift;
+                    pixel-scale: root.scene-scale;
+                    game: root.outgoing-game;
+                    show-cover: root.outgoing-cover;
                 }
 
-                DMGFront {
-                    pixel-scale: root.pixel-scale;
-                    can-navigate: root.games.length > 1 && !root.busy;
-                    enabled: !root.busy;
-                    prev-rom => { root.prev-rom(); }
-                    next-rom => { root.next-rom(); }
-                    select-folder-clicked => { root.select-folder-clicked(); }
-                    start-emulator-clicked => { root.start-emulator-clicked(); }
+                Cartridge {
+                    x: 22px * root.scene-scale + root.direction * (1 - root.transition)
+                        * (root.direction > 0 ? scene.slide-right : scene.slide-left);
+                    y: (root.insertion - 1) * self.height
+                        - root.cartridge-lift
+                        - (1 - root.landing) * root.height
+                        - (1 - root.rise) * 150px * root.scene-scale;
+                    pixel-scale: root.scene-scale;
+                    game: root.current-game;
+                    show-cover: root.show-cover;
                 }
             }
+
+            DMGFront {
+                x: parent.width - self.width;
+                y: 0px;
+                pixel-scale: root.scene-scale;
+                game: root.current-game;
+                outgoing-game: root.outgoing-game;
+                has-game: root.has-game;
+                show-cover: root.show-cover;
+                outgoing-cover: root.outgoing-cover;
+                transition: root.transition;
+                direction: root.direction;
+                lit-time: root.launch-time - 640ms;
+                flashed: root.flashed;
+                can-navigate: root.games.length > 1 && root.interactive;
+                can-start: root.has-game && !root.busy;
+                enabled: root.interactive;
+                prev-rom => {
+                    root.gamepad-active = false;
+                    root.prev-rom();
+                }
+                next-rom => {
+                    root.gamepad-active = false;
+                    root.next-rom();
+                }
+                select-folder-clicked => {
+                    root.gamepad-active = false;
+                    root.select-folder-clicked();
+                }
+                start-emulator-clicked => {
+                    root.gamepad-active = false;
+                    root.start-emulator-clicked();
+                }
+            }
+        }
+
+        hint-bar := Rectangle {
+            width: 100%;
+            height: 11px * root.text-scale;
+            y: parent.height - self.height * (1 - Math.min(1, root.zoom-progress * 4));
+            background: #1b1d24;
+
+            HorizontalLayout {
+                alignment: center;
+                spacing: root.small-font * 1.5;
+
+                Hint {
+                    font-size: root.small-font;
+                    gamepad: root.gamepad-active;
+                    key: "◄►";
+                    pad-icon: root.pad-icons.dpad;
+                    label: "CHOOSE";
+                    enabled: root.games.length > 1 && root.interactive;
+                    clicked => {
+                        root.gamepad-active = false;
+                        root.next-rom();
+                    }
+                }
+
+                Hint {
+                    font-size: root.small-font;
+                    gamepad: root.gamepad-active;
+                    key: "ENTER";
+                    pad-icon: root.pad-icons.a;
+                    label: "PLAY";
+                    enabled: root.has-game && !root.busy;
+                    clicked => {
+                        root.gamepad-active = false;
+                        root.start-emulator-clicked();
+                    }
+                }
+
+                Hint {
+                    font-size: root.small-font;
+                    gamepad: root.gamepad-active;
+                    key: "TAB";
+                    pad-icon: root.pad-icons.view;
+                    label: "FOLDER";
+                    enabled: root.interactive;
+                    clicked => {
+                        root.gamepad-active = false;
+                        root.select-folder-clicked();
+                    }
+                }
+
+                Hint {
+                    font-size: root.small-font;
+                    gamepad: root.gamepad-active;
+                    key: "C";
+                    pad-icon: root.pad-icons.x;
+                    label: "COVERS";
+                    lit: root.covers-enabled;
+                    enabled: root.interactive;
+                    clicked => {
+                        root.gamepad-active = false;
+                        root.toggle-covers-clicked();
+                    }
+                }
+
+                Hint {
+                    font-size: root.small-font;
+                    gamepad: root.gamepad-active;
+                    key: "M";
+                    pad-icon: root.pad-icons.options;
+                    label: "SOUND";
+                    lit: root.sound-enabled;
+                    clicked => {
+                        root.gamepad-active = false;
+                        root.toggle-sound-clicked();
+                    }
+                }
+            }
+        }
+
+        if root.zoom-progress >= 1: LoadingScreen {
+            width: 100%;
+            height: 100%;
+            pixel-scale: root.text-scale;
+            game: root.current-game;
+            show-cover: root.show-cover;
+            elapsed: root.launch-time - 1280ms;
         }
     }
 }

@@ -5,14 +5,19 @@ mod joypad;
 mod ppu;
 mod timer;
 
+mod covers;
 mod emulator;
+mod icons;
 mod launcher;
+mod settings;
+mod sounds;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
 
     if args.len() >= 3 && args[1] == "--emulator" {
-        if let Err(e) = emulator::run(&args[2]) {
+        let fullscreen = args[3..].iter().any(|arg| arg == "--fullscreen");
+        if let Err(e) = emulator::run(&args[2], fullscreen) {
             eprintln!("Emulator error: {e}");
             std::process::exit(1);
         }
