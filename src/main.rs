@@ -8,6 +8,7 @@ mod timer;
 mod covers;
 mod emulator;
 mod icons;
+mod launch_timeline;
 mod launcher;
 mod settings;
 mod sounds;

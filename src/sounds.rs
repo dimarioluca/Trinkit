@@ -5,6 +5,8 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::Duration;
 
+use crate::launch_timeline::{CARTRIDGE_INSERTED, LAUNCH_END, ZOOM_END, ZOOM_START};
+
 const SAMPLE_RATE: u32 = 44_100;
 const EFFECT_CUTOFF: f32 = 7_000.0;
 const MUSIC_CUTOFF: f32 = 3_000.0;
@@ -14,8 +16,6 @@ const EFFECT_VOLUME: f32 = 0.22;
 const MUSIC_VOLUME: f32 = 0.05;
 const FADE_INTERVAL: Duration = Duration::from_millis(20);
 const FADE_STEP: f32 = MUSIC_VOLUME / 18.0;
-
-const LAUNCH_SECONDS: f32 = 2.3;
 
 const EIGHTHS_PER_BAR: usize = 8;
 const EIGHTH_SECONDS: f32 = 0.3125;
@@ -427,28 +427,34 @@ fn render_error() -> Vec<f32> {
 }
 
 fn render_launch() -> Vec<f32> {
-    let mut canvas = Canvas::new(LAUNCH_SECONDS);
+    let inserted = CARTRIDGE_INSERTED.as_secs_f32();
+    let zoom_start = ZOOM_START.as_secs_f32();
+    let zoom_end = ZOOM_END.as_secs_f32();
+    let zoom_length = zoom_end - zoom_start;
+    let end = LAUNCH_END.as_secs_f32();
+
+    let mut canvas = Canvas::new(end);
 
     let slide = Envelope {
         volume: 0.3,
         attack: 0.45,
         decay: 0.3,
     };
-    canvas.noise(0.0, 0.53, (2_500.0, 8_000.0), slide);
+    canvas.noise(0.0, inserted - 0.02, (2_500.0, 8_000.0), slide);
 
-    canvas.noise(0.55, 0.09, (1_400.0, 500.0), Envelope::pluck(0.5));
-    canvas.pulse(0.55, 0.1, (150.0, 60.0), 0.5, Envelope::pluck(0.45));
+    canvas.noise(inserted, 0.09, (1_400.0, 500.0), Envelope::pluck(0.5));
+    canvas.pulse(inserted, 0.1, (150.0, 60.0), 0.5, Envelope::pluck(0.45));
 
     let zoom = Envelope {
         volume: 0.2,
         attack: 0.35,
         decay: 0.4,
     };
-    canvas.pulse(0.76, 0.52, (110.0, 880.0), 0.125, zoom);
-    canvas.noise(0.76, 0.52, (1_000.0, 9_000.0), zoom);
+    canvas.pulse(zoom_start, zoom_length, (110.0, 880.0), 0.125, zoom);
+    canvas.noise(zoom_start, zoom_length, (1_000.0, 9_000.0), zoom);
 
-    draw_notes(&mut canvas, &["G4", "C5", "E5", "G5"], 1.3, 0.085, 0.3);
-    draw_notes(&mut canvas, &["E5", "C6"], 2.0, 0.07, 0.23);
+    draw_notes(&mut canvas, &["G4", "C5", "E5", "G5"], zoom_end + 0.02, 0.085, 0.3);
+    draw_notes(&mut canvas, &["E5", "C6"], end - 0.3, 0.07, 0.23);
     canvas.finish(EFFECT_CUTOFF)
 }
 
@@ -616,7 +622,7 @@ mod tests {
         for effect in EFFECTS {
             let samples = render_effect(effect);
             assert_clean(&samples, &format!("{effect:?}"));
-            assert!(samples.len() <= sample_count(LAUNCH_SECONDS));
+            assert!(samples.len() <= sample_count(LAUNCH_END.as_secs_f32()));
         }
     }
 

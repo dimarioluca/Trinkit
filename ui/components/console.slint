@@ -1,0 +1,160 @@
+import { GameEntry, Control } from "types.slint";
+import { PadArm, RoundButton, PillButton } from "buttons.slint";
+import { MiniCartridge } from "cartridge.slint";
+
+export component DmgBack inherits Rectangle {
+    in property <float> pixel-scale: 3.0;
+
+    width: img.source.width * root.pixel-scale * 1px;
+    height: img.source.height * root.pixel-scale * 1px;
+
+    img := Image {
+        width: 100%;
+        height: 100%;
+        source: @image-url("../elements/DMG_back_3D.png");
+        image-rendering: pixelated;
+    }
+
+    @children
+
+    Image {
+        width: 100%;
+        height: 100%;
+        source: @image-url("../elements/DMG_back_shell_3D.png");
+        image-rendering: pixelated;
+    }
+}
+
+export component DMGFront inherits Rectangle {
+    in property <float> pixel-scale: 3.0;
+    in property <GameEntry> game;
+    in property <GameEntry> outgoing-game;
+    in property <bool> has-game: false;
+    in property <bool> show-cover: false;
+    in property <bool> outgoing-cover: false;
+    in property <float> transition: 1;
+    in property <int> direction: 1;
+    in property <duration> lit-time: 0ms;
+    in property <Control> flashed: Control.none;
+    in property <bool> can-navigate: false;
+    in property <bool> can-start: false;
+    in property <bool> enabled;
+    callback prev-rom();
+    callback next-rom();
+    callback select-folder-clicked();
+    callback start-emulator-clicked();
+
+    width: dmg.source.width * root.pixel-scale * 1px;
+    height: dmg.source.height * root.pixel-scale * 1px;
+
+    dmg := Image {
+        width: 100%;
+        height: 100%;
+        source: @image-url("../elements/DMG_front_3D.png");
+        image-rendering: pixelated;
+
+        Rectangle {
+            x: 21px * root.pixel-scale;
+            y: 23px * root.pixel-scale;
+            width: 54px * root.pixel-scale;
+            height: 54px * root.pixel-scale;
+            clip: true;
+
+            Image {
+                width: 100%;
+                height: 100%;
+                source: @image-url("../elements/Mini_cartridge_3D.png");
+                image-rendering: pixelated;
+                visible: root.transition >= 1;
+            }
+
+            if root.transition < 1: MiniCartridge {
+                pixel-scale: root.pixel-scale;
+                offset: -root.direction * (1 + root.transition);
+            }
+
+            if root.transition < 1: MiniCartridge {
+                pixel-scale: root.pixel-scale;
+                offset: root.direction * (2 - root.transition);
+            }
+
+            if root.transition < 1: MiniCartridge {
+                pixel-scale: root.pixel-scale;
+                offset: -root.direction * root.transition;
+                game: root.outgoing-game;
+                has-game: true;
+                show-cover: root.outgoing-cover;
+            }
+
+            MiniCartridge {
+                pixel-scale: root.pixel-scale;
+                offset: root.direction * (1 - root.transition);
+                game: root.game;
+                has-game: root.has-game;
+                show-cover: root.show-cover;
+            }
+
+            if root.lit-time > 0ms: Rectangle {
+                width: 100%;
+                height: 100%;
+                background: root.lit-time < 80ms ? #f2ffe4 : #b9dfa6;
+            }
+        }
+
+        PadArm {
+            pixel-scale: root.pixel-scale;
+            clip-x: 7;
+            clip-y: 103;
+            x: 7px * root.pixel-scale;
+            y: 103px * root.pixel-scale;
+            shade-x: 1px * root.pixel-scale;
+            triggered: root.flashed == Control.left;
+            enabled: root.can-navigate;
+            clicked => { root.prev-rom(); }
+        }
+
+        PadArm {
+            pixel-scale: root.pixel-scale;
+            clip-x: 26;
+            clip-y: 103;
+            x: 26px * root.pixel-scale;
+            y: 103px * root.pixel-scale;
+            triggered: root.flashed == Control.right;
+            enabled: root.can-navigate;
+            clicked => { root.next-rom(); }
+        }
+
+        RoundButton {
+            pixel-scale: root.pixel-scale;
+            clip-x: 74;
+            clip-y: 93;
+            x: 74px * root.pixel-scale;
+            y: 93px * root.pixel-scale;
+            triggered: root.flashed == Control.a;
+            enabled: root.can-start;
+            clicked => { root.start-emulator-clicked(); }
+        }
+
+        PillButton {
+            pixel-scale: root.pixel-scale;
+            clip-x: 33;
+            clip-y: 130;
+            x: 33px * root.pixel-scale;
+            y: 130px * root.pixel-scale;
+            triggered: root.flashed == Control.select;
+            enabled: root.enabled;
+            clicked => { root.select-folder-clicked(); }
+        }
+
+        PillButton {
+            pixel-scale: root.pixel-scale;
+            clip-x: 50;
+            clip-y: 130;
+            x: 50px * root.pixel-scale;
+            y: 130px * root.pixel-scale;
+            triggered: root.flashed == Control.start;
+            enabled: root.can-start;
+            clicked => { root.start-emulator-clicked(); }
+        }
+    }
+}

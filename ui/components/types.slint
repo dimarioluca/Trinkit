@@ -1,0 +1,34 @@
+export struct GameEntry {
+    title: string,
+    cover: image,
+    screen: image,
+    backdrop: image,
+    accent: color,
+    has-cover: bool,
+    has-backdrop: bool,
+}
+
+export struct PadIcons {
+    dpad: image,
+    a: image,
+    x: image,
+    view: image,
+    options: image,
+}
+
+export struct LaunchTimeline {
+    cartridge-inserted: duration,
+    screen-on: duration,
+    zoom-start: duration,
+    zoom-end: duration,
+    launch-end: duration,
+}
+
+export enum Control {
+    none,
+    left,
+    right,
+    a,
+    select,
+    start,
+}

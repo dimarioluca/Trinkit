@@ -19,6 +19,7 @@ use crate::covers::{CoverLoader, CoverResult, CoverUpdate};
 use crate::emulator::{STICK_DEADZONE, map_gamepad_button};
 use crate::icons;
 use crate::joypad::JoypadKey;
+use crate::launch_timeline;
 use crate::settings::Settings;
 use crate::sounds::{Effect, Sounds};
 
@@ -26,7 +27,6 @@ slint::include_modules!();
 
 const APP_NAME: &str = "GB_Emulator";
 const TICK_INTERVAL: Duration = Duration::from_millis(16);
-const LAUNCH_ANIMATION: Duration = Duration::from_millis(2300);
 
 const SELECT_FOLDER_TEXT: &str = "Select Folder";
 const LOADING_TEXT: &str = "Loading...";
@@ -294,6 +294,13 @@ impl Launcher {
             x: icons::button_x(),
             view: icons::button_view(),
             options: icons::button_options(),
+        });
+        ui.set_launch_timeline(LaunchTimeline {
+            cartridge_inserted: launch_timeline::CARTRIDGE_INSERTED.as_millis() as i64,
+            screen_on: launch_timeline::SCREEN_ON.as_millis() as i64,
+            zoom_start: launch_timeline::ZOOM_START.as_millis() as i64,
+            zoom_end: launch_timeline::ZOOM_END.as_millis() as i64,
+            launch_end: launch_timeline::LAUNCH_END.as_millis() as i64,
         });
 
         Self {
@@ -691,7 +698,7 @@ impl Launcher {
         ui.invoke_begin_launch();
 
         let launcher = Rc::clone(self);
-        Timer::single_shot(LAUNCH_ANIMATION, move || launcher.finish_launch());
+        Timer::single_shot(launch_timeline::LAUNCH_END, move || launcher.finish_launch());
     }
 
     fn finish_launch(self: &Rc<Self>) {

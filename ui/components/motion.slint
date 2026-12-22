@@ -1,0 +1,20 @@
+export global Motion {
+    pure public function progress(start: duration, now: duration, length: duration) -> float {
+        return Math.clamp((now - start) / length, 0, 1);
+    }
+
+    pure public function ease-out(t: float) -> float {
+        return 1 - (1 - t) * (1 - t) * (1 - t);
+    }
+
+    pure public function ease-in-out(t: float) -> float {
+        return t < 0.5 ? 4 * t * t * t : 1 - 4 * (1 - t) * (1 - t) * (1 - t);
+    }
+
+    pure public function bounce-out(t: float) -> float {
+        return t < 0.3636 ? 7.5625 * t * t :
+            t < 0.7273 ? 7.5625 * (t - 0.5455) * (t - 0.5455) + 0.75 :
+            t < 0.9091 ? 7.5625 * (t - 0.8182) * (t - 0.8182) + 0.9375 :
+            7.5625 * (t - 0.9545) * (t - 0.9545) + 0.9844;
+    }
+}

@@ -1,0 +1,121 @@
+import { GameEntry } from "types.slint";
+
+export component Cartridge inherits Rectangle {
+    in property <float> pixel-scale: 3.0;
+    in property <GameEntry> game;
+    in property <bool> show-cover: false;
+
+    width: img.source.width * root.pixel-scale * 1px;
+    height: img.source.height * root.pixel-scale * 1px;
+
+    Rectangle {
+        x: 5.5px * root.pixel-scale;
+        y: 22.5px * root.pixel-scale;
+        width: 47px * root.pixel-scale;
+        height: 47px * root.pixel-scale;
+        background: #e6e1cd;
+        clip: true;
+
+        Image {
+            width: 100%;
+            height: 100%;
+            source: root.game.cover;
+            image-fit: cover;
+            opacity: root.show-cover ? 1 : 0;
+        }
+
+        if !root.show-cover: Text {
+            x: 3px * root.pixel-scale;
+            y: 3px * root.pixel-scale;
+            width: parent.width - 6px * root.pixel-scale;
+            height: parent.height - 6px * root.pixel-scale;
+            text: root.game.title;
+            color: #2b2930;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+            font-size: Math.clamp(41 / Math.max(1, self.text.character-count), 10 / 3, 16 / 3)
+                * 1px * root.pixel-scale;
+        }
+    }
+
+    img := Image {
+        width: 100%;
+        height: 100%;
+        source: @image-url("../elements/Cartridge_3D.png");
+        image-rendering: pixelated;
+    }
+
+    if root.show-cover: Text {
+        text: root.game.title;
+        color: #1b1d24;
+        x: 9.5px * root.pixel-scale;
+        y: (20px / 3) * root.pixel-scale;
+        width: 39px * root.pixel-scale;
+        height: (36px / 3) * root.pixel-scale;
+
+        wrap: word-wrap;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+
+        font-size: (
+            self.text.character-count > 22 ? 8px / 3 :
+            self.text.character-count > 8 ? 10px / 3 : 4.5px
+        ) * root.pixel-scale;
+    }
+}
+
+export component MiniCartridge inherits Rectangle {
+    in property <float> pixel-scale: 3.0;
+    in property <float> offset: 0;
+    in property <GameEntry> game;
+    in property <bool> has-game: false;
+    in property <bool> show-cover: false;
+
+    property <float> shrink: Math.min(1, Math.abs(root.offset) / 0.3);
+    property <float> sprite-scale: root.pixel-scale * (1 - root.shrink * 2 / 15);
+
+    x: (27px + root.offset * 40.5px) * root.pixel-scale - self.width / 2;
+    y: 26.5px * root.pixel-scale - self.height / 2;
+    width: 38px * root.sprite-scale;
+    height: 45px * root.sprite-scale;
+
+    Rectangle {
+        x: 3.5px * root.sprite-scale;
+        y: 3.5px * root.sprite-scale;
+        width: 31px * root.sprite-scale;
+        height: 31px * root.sprite-scale;
+        background: #b9dfa6;
+
+        if root.show-cover: Image {
+            x: 0.5px * root.sprite-scale;
+            y: 0.5px * root.sprite-scale;
+            width: 30px * root.sprite-scale;
+            height: 30px * root.sprite-scale;
+            source: root.game.screen;
+            image-rendering: pixelated;
+        }
+
+        if root.has-game && !root.show-cover: Text {
+            text: "?";
+            color: #1f3b2d;
+            font-size: 16px * root.sprite-scale;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    Image {
+        width: 100%;
+        height: 100%;
+        source: @image-url("../elements/Mini_cartridge_3D.png");
+        source-clip-x: 8;
+        source-clip-y: 4;
+        source-clip-width: 38;
+        source-clip-height: 45;
+        image-rendering: pixelated;
+        image-fit: fill;
+    }
+}

@@ -1,0 +1,95 @@
+import { GameEntry } from "types.slint";
+import { Motion } from "motion.slint";
+
+export component LoadingScreen inherits Rectangle {
+    in property <float> pixel-scale: 3.0;
+    in property <GameEntry> game;
+    in property <bool> show-cover: false;
+    in property <duration> elapsed;
+    in property <duration> length;
+
+    property <int> segments: 12;
+    property <float> drop: Math.round(Motion.progress(0ms, root.elapsed, 260ms) * 12) / 12;
+    property <int> filled: Math.round(Motion.progress(180ms, root.elapsed, root.length - 320ms) * root.segments);
+    property <int> title-length: root.game.title.character-count;
+    property <length> cover-height: root.show-cover ? 60px * root.pixel-scale : 0px;
+
+    background: #b9dfa6;
+    clip: true;
+
+    content := Rectangle {
+        property <length> drop-distance: (1 - root.drop)
+            * (self.y + root.cover-height + 16px * root.pixel-scale);
+
+        width: 200px * root.pixel-scale;
+        height: root.cover-height + 46px * root.pixel-scale;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+
+        if root.show-cover: Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: -content.drop-distance;
+            width: 49px * root.pixel-scale;
+            height: 49px * root.pixel-scale;
+            background: #1f3b2d;
+
+            Image {
+                x: 2px * root.pixel-scale;
+                y: 2px * root.pixel-scale;
+                width: 45px * root.pixel-scale;
+                height: 45px * root.pixel-scale;
+                source: root.game.screen;
+                image-rendering: pixelated;
+            }
+        }
+
+        Text {
+            y: root.cover-height - content.drop-distance;
+            width: 100%;
+            height: 16px * root.pixel-scale;
+            text: root.game.title;
+            color: #1f3b2d;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+            font-size: (root.title-length <= 18 ? 32px / 3 : root.title-length <= 25 ? 8px : 16px / 3)
+                * root.pixel-scale;
+        }
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: root.cover-height + 22px * root.pixel-scale;
+            width: (root.segments * 8 + 3) * 1px * root.pixel-scale;
+            height: 11px * root.pixel-scale;
+            background: #1f3b2d;
+
+            Rectangle {
+                x: 1px * root.pixel-scale;
+                y: 1px * root.pixel-scale;
+                width: parent.width - 2px * root.pixel-scale;
+                height: parent.height - 2px * root.pixel-scale;
+                background: #b9dfa6;
+            }
+
+            for index in root.filled: Rectangle {
+                x: (2 + index * 8) * 1px * root.pixel-scale;
+                y: 2px * root.pixel-scale;
+                width: 7px * root.pixel-scale;
+                height: 7px * root.pixel-scale;
+                background: #3f6e4c;
+            }
+        }
+
+        Text {
+            y: root.cover-height + 38px * root.pixel-scale;
+            width: 100%;
+            height: 8px * root.pixel-scale;
+            text: "LOADING";
+            color: #3f6e4c;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            font-size: (16px / 3) * root.pixel-scale;
+        }
+    }
+}

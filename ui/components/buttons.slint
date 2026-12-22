@@ -1,0 +1,88 @@
+component Pressable inherits TouchArea {
+    in property <float> pixel-scale: 3.0;
+    in property <int> clip-width;
+    in property <int> clip-height;
+    in property <int> clip-x;
+    in property <int> clip-y;
+    in property <bool> triggered: false;
+    out property <bool> down: root.triggered || (root.enabled && root.pressed);
+    out property <length> sink: root.down ? 1px * root.pixel-scale : 0px;
+    out property <color> shade: root.down ? #00000058 :
+        root.enabled && root.has-hover ? #ffffff40 : transparent;
+
+    width: root.clip-width * 1px * root.pixel-scale;
+    height: root.clip-height * 1px * root.pixel-scale;
+    mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+
+    if root.down: Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #c5ccb8;
+    }
+
+    if root.down: Image {
+        y: root.sink;
+        width: 100%;
+        height: 100%;
+        source: @image-url("../elements/DMG_front_3D.png");
+        source-clip-x: root.clip-x;
+        source-clip-y: root.clip-y;
+        source-clip-width: root.clip-width;
+        source-clip-height: root.clip-height;
+        image-rendering: pixelated;
+        image-fit: fill;
+    }
+
+    @children
+}
+
+export component PadArm inherits Pressable {
+    in property <length> shade-x: 0px;
+
+    clip-width: 11;
+    clip-height: 10;
+
+    Rectangle {
+        x: root.shade-x;
+        y: 1px * root.pixel-scale + root.sink;
+        width: 10px * root.pixel-scale;
+        height: 8px * root.pixel-scale;
+        background: root.shade;
+    }
+}
+
+export component RoundButton inherits Pressable {
+    clip-width: 15;
+    clip-height: 15;
+
+    Rectangle {
+        x: 1px * root.pixel-scale;
+        y: 1px * root.pixel-scale + root.sink;
+        width: 13px * root.pixel-scale;
+        height: 13px * root.pixel-scale;
+        border-radius: 6px * root.pixel-scale;
+        background: root.shade;
+    }
+}
+
+export component PillButton inherits Pressable {
+    clip-width: 13;
+    clip-height: 10;
+
+    for row[index] in [
+        { offset: 9, span: 3 },
+        { offset: 8, span: 4 },
+        { offset: 6, span: 6 },
+        { offset: 4, span: 6 },
+        { offset: 3, span: 6 },
+        { offset: 1, span: 6 },
+        { offset: 1, span: 4 },
+        { offset: 1, span: 3 },
+    ]: Rectangle {
+        x: row.offset * 1px * root.pixel-scale;
+        y: (index + 1) * 1px * root.pixel-scale + root.sink;
+        width: row.span * 1px * root.pixel-scale;
+        height: 1px * root.pixel-scale;
+        background: root.shade;
+    }
+}

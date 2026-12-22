@@ -2,6 +2,9 @@
 name = "GB_Emulator"
 version = "0.1.0"
 edition = "2024"
+description = "A Game Boy (DMG) emulator written in Rust, with a graphical launcher"
+license = "GPL-3.0-only"
+repository = "https://github.com/dimarioluca/GB_Emulator"
 
 [dependencies]
 pixels = "0.17"

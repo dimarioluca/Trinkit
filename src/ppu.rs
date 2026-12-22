@@ -148,111 +148,78 @@ impl Ppu {
         }
     }
 
+    fn tile_map_color(&self, map_base: usize, x: u8, y: u8) -> u8 {
+        let tile_row: u8 = y / 8; // each tile is 8 pixels high
+        let tile_y: u8 = y % 8; // y within the tile
+        let tile_col: u8 = x / 8; // each tile is 8 pixels wide
+        let tile_x: u8 = x % 8; // x within the tile
+
+        // get the tile index from the tile map
+        let tile_index: u8 = self.vram[map_base + (tile_row as usize) * 32 + (tile_col as usize)];
+
+        // determine the address of the tile data in VRAM
+        let tile_addr: usize = if (self.LCDC & 0x10) != 0 {
+            (tile_index as usize) * 16 // unsigned addressing: 0x8000 base (0x0000 in VRAM)
+        } else {
+            // signed addressing: 0x9000 base (0x1000 in VRAM) with signed offset
+            (0x1000_isize + (tile_index as i8 as isize) * 16) as usize
+        };
+
+        // read the two bytes for this row of the tile
+        let byte1: u8 = self.vram[tile_addr + (tile_y as usize) * 2];
+        let byte2: u8 = self.vram[tile_addr + (tile_y as usize) * 2 + 1];
+
+        // extract the color index for this pixel
+        let bit_index: u8 = 7 - tile_x; // bits are stored MSB to LSB
+        ((byte2 >> bit_index) & 0x01) << 1 | ((byte1 >> bit_index) & 0x01)
+    }
+
+    fn draw_bg_pixel(&mut self, x: usize, color_index: u8, bg_color_ids: &mut [u8; 160]) {
+        bg_color_ids[x] = color_index;
+
+        // apply the background palette to get the shade
+        let shade: u8 = (self.BGP >> (color_index * 2)) & 0x03;
+
+        // convert shade to RGBA and write to framebuffer
+        let rgba: [u8; 4] = Ppu::shade_to_rgba(shade);
+        let idx: usize = (self.LY as usize * 160 + x) * 4;
+        self.framebuffer[idx..idx + 4].copy_from_slice(&rgba);
+    }
+
     fn render_background(&mut self, bg_color_ids: &mut [u8; 160]) {
         if (self.LCDC & 0x01) == 0 { // background is disabled, fill scanline with white
-            let y: usize = self.LY as usize;
-            for x in 0..160 {
-                let idx: usize = (y * 160 + x) * 4;
-                self.framebuffer[idx..idx + 4].copy_from_slice(&[255, 255, 255, 255]);
-            }
+            let start: usize = self.LY as usize * 160 * 4;
+            self.framebuffer[start..start + 160 * 4].fill(255);
             return;
         }
-        else {
-            let world_y: u8 = self.LY.wrapping_add(self.SCY); // y in the background map
-            let tile_row: u8 = world_y / 8; // each tile is 8 pixels high
-            let tile_y: u8 = world_y % 8; // y within the tile
 
-            // calculate the base address of the background tile map and current row
-            let map_base: usize = if (self.LCDC & 0x08) != 0 { 0x1C00 } else { 0x1800 };
-            let row_base = map_base + (tile_row as usize) * 32;
+        // calculate the base address of the background tile map
+        let map_base: usize = if (self.LCDC & 0x08) != 0 { 0x1C00 } else { 0x1800 };
+        let world_y: u8 = self.LY.wrapping_add(self.SCY); // y in the background map
 
-            for x in 0..160 {
-                let world_x: u8 = (x as u8).wrapping_add(self.SCX); // x in the background map
-                let tile_col: u8 = world_x / 8; // each tile is 8 pixels wide
-                let tile_x: u8 = world_x % 8; // x within the tile
-
-                // get the tile index from the background map
-                let tile_index: u8 = self.vram[row_base + (tile_col as usize)];
-
-                // determine the address of the tile data in VRAM
-                let tile_addr: usize = if (self.LCDC & 0x10) != 0 {
-                    (tile_index as usize) * 16 // unsigned addressing: 0x8000 base (0x0000 in VRAM)
-                } else {
-                    // signed addressing: 0x9000 base (0x1000 in VRAM) with signed offset
-                    (0x1000_isize + (tile_index as i8 as isize) * 16) as usize
-                };
-
-                // read the two bytes for this row of the tile
-                let byte1: u8 = self.vram[tile_addr + (tile_y as usize) * 2];
-                let byte2: u8 = self.vram[tile_addr + (tile_y as usize) * 2 + 1];
-
-                // extract the color index for this pixel
-                let bit_index: u8 = 7 - tile_x; // bits are stored MSB to LSB
-                let color_index: u8 = ((byte2 >> bit_index) & 0x01) << 1 | ((byte1 >> bit_index) & 0x01);
-                bg_color_ids[x] = color_index;
-
-                // apply the background palette to get the shade
-                let shade: u8 = (self.BGP >> (color_index * 2)) & 0x03;
-
-                // convert shade to RGBA and write to framebuffer
-                let rgba: [u8; 4] = Ppu::shade_to_rgba(shade);
-                let idx: usize = (self.LY as usize * 160 + x as usize) * 4;
-                self.framebuffer[idx..idx + 4].copy_from_slice(&rgba);
-            }
+        for x in 0..160 {
+            let world_x: u8 = (x as u8).wrapping_add(self.SCX); // x in the background map
+            let color_index: u8 = self.tile_map_color(map_base, world_x, world_y);
+            self.draw_bg_pixel(x, color_index, bg_color_ids);
         }
     }
 
     fn render_window(&mut self, bg_color_ids: &mut [u8; 160]) {
-        if (self.LCDC & 0x20) == 0 || (self.LCDC & 0x01) == 0 || self.LY < self.WY || self.WX > 166 { 
+        if (self.LCDC & 0x20) == 0 || (self.LCDC & 0x01) == 0 || self.LY < self.WY || self.WX > 166 {
             // window is disabled, don't render anything
             return;
         }
-        else {
-            let tile_row: u8 = (self.window_line_counter / 8) % 32; // each tile is 8 pixels high (32 rows per map)
-            let tile_y: u8 = self.window_line_counter % 8; // y within the tile
 
-            // calculate the base address of the window tile map and current row
-            let map_base: usize = if (self.LCDC & 0x40) != 0 { 0x1C00 } else { 0x1800 };
-            let row_base = map_base + (tile_row as usize) * 32;
+        // calculate the base address of the window tile map
+        let map_base: usize = if (self.LCDC & 0x40) != 0 { 0x1C00 } else { 0x1800 };
+        let first_x: usize = (self.WX as usize).saturating_sub(7);
 
-            for x in 0..160 {
-
-                if (x as i32) + 7 < (self.WX as i32) {continue;}
-
-                let window_x: u8 = (x as i32 + 7 - self.WX as i32) as u8; // x in the window map
-                let tile_col: u8 = window_x / 8; // each tile is 8 pixels wide
-                let tile_x: u8 = window_x % 8; // x within the tile
-
-                // get the tile index from the window map
-                let tile_index: u8 = self.vram[row_base + (tile_col as usize)];
-
-                // determine the address of the tile data in VRAM
-                let tile_addr: usize = if (self.LCDC & 0x10) != 0 {
-                    (tile_index as usize) * 16 // unsigned addressing: 0x8000 base (0x0000 in VRAM)
-                } else {
-                    // signed addressing: 0x9000 base (0x1000 in VRAM) with signed offset
-                    (0x1000_isize + (tile_index as i8 as isize) * 16) as usize
-                };
-
-                // read the two bytes for this row of the tile
-                let byte1: u8 = self.vram[tile_addr + (tile_y as usize) * 2];
-                let byte2: u8 = self.vram[tile_addr + (tile_y as usize) * 2 + 1];
-
-                // extract the color index for this pixel
-                let bit_index: u8 = 7 - tile_x; // bits are stored MSB to LSB
-                let color_index: u8 = ((byte2 >> bit_index) & 0x01) << 1 | ((byte1 >> bit_index) & 0x01);
-                bg_color_ids[x] = color_index;
-
-                // apply the window palette to get the shade
-                let shade: u8 = (self.BGP >> (color_index * 2)) & 0x03;
-
-                // convert shade to RGBA and write to framebuffer
-                let rgba: [u8; 4] = Ppu::shade_to_rgba(shade);
-                let idx: usize = (self.LY as usize * 160 + x as usize) * 4;
-                self.framebuffer[idx..idx + 4].copy_from_slice(&rgba);
-            }
-            self.window_line_counter = self.window_line_counter.wrapping_add(1);
+        for x in first_x..160 {
+            let window_x: u8 = (x + 7 - self.WX as usize) as u8; // x in the window map
+            let color_index: u8 = self.tile_map_color(map_base, window_x, self.window_line_counter);
+            self.draw_bg_pixel(x, color_index, bg_color_ids);
         }
+        self.window_line_counter = self.window_line_counter.wrapping_add(1);
     }
 
     fn render_sprites(&mut self, bg_color_ids: &[u8; 160]) {

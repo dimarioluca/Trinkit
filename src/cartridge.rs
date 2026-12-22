@@ -49,7 +49,7 @@ impl CartridgeHeader {
     fn from_bytes(data: &[u8]) -> Result<Self, String> {
         if data.len() < 0x0150 {
             return Err(format!(
-                "File ROM troppo piccolo ({} byte). Un header Game Boy richiede almeno 336 byte (0x0150).",
+                "ROM file too small ({} bytes). A Game Boy header requires at least 336 bytes (0x0150).",
                 data.len()
             ));
         }
@@ -186,6 +186,7 @@ impl Rtc {
 
     /// Writes to an active RTC register (0x08..=0x0C).
     fn write_reg(&mut self, reg: u8, val: u8) {
+        self.update_time();
         match reg {
             0x08 => self.seconds = val & 0x3F,   // 0..=59
             0x09 => self.minutes = val & 0x3F,   // 0..=59
@@ -202,7 +203,7 @@ impl Rtc {
             let now = std::time::Instant::now();
             let elapsed = now.duration_since(last).as_secs();
             if elapsed > 0 {
-                self.last_time = Some(now);
+                self.last_time = Some(last + std::time::Duration::from_secs(elapsed));
                 if (self.days_high & 0x40) == 0 {
                     self.add_seconds(elapsed);
                 }
@@ -251,6 +252,7 @@ pub enum Mbc {
         ram_bank: u8,      // 2-bit register (0x4000-0x5FFF): upper bits 5-6 of ROM bank, or RAM bank in mode 1
         ram_enabled: bool, // if cartridge RAM is enabled
         banking_mode: u8,  // 0 = ROM banking mode, 1 = RAM banking mode
+        is_multicart: bool,
     },
     Mbc2 {
         rom_bank: u8,      // ROM bank selected (1..=15, 4 bit)
@@ -270,6 +272,23 @@ pub enum Mbc {
         has_rumble: bool,   // true if cartridge hardware includes a rumble motor
         rumble_active: bool,// true when rumble motor is currently activated by the game
     },
+}
+
+fn is_mbc1_multicart(rom: &[u8]) -> bool {
+    if rom.len() != 0x100000 {
+        return false;
+    }
+    let logo = &rom[0x0104..0x0134];
+    let is_blank = logo.iter().all(|&byte| byte == logo[0]);
+    !is_blank && *logo == rom[0x40104..0x40134]
+}
+
+fn mbc1_rom_bank(rom_bank: u8, ram_bank: u8, is_multicart: bool) -> u8 {
+    if is_multicart {
+        (ram_bank << 4) | (rom_bank & 0x0F)
+    } else {
+        (ram_bank << 5) | rom_bank
+    }
 }
 
 /// Represents a Game Boy cartridge containing ROM data, external RAM, and header metadata.
@@ -300,6 +319,7 @@ impl Cartridge {
                 ram_bank: 0,
                 ram_enabled: false,
                 banking_mode: 0,
+                is_multicart: is_mbc1_multicart(&rom),
             },
             CartridgeType::Mbc2 => Mbc::Mbc2 {
                 rom_bank: 1,
@@ -385,8 +405,8 @@ impl Cartridge {
     #[allow(dead_code)]
     fn rom_bank(&self) -> u16 {
         match &self.mbc {
-            Mbc::Mbc1 { rom_bank, ram_bank, .. } => {
-                ((*ram_bank as u16) << 5) | (*rom_bank as u16)
+            Mbc::Mbc1 { rom_bank, ram_bank, is_multicart, .. } => {
+                mbc1_rom_bank(*rom_bank, *ram_bank, *is_multicart) as u16
             }
             Mbc::Mbc2 { rom_bank, .. } => *rom_bank as u16,
             Mbc::Mbc3 { rom_bank, .. } => *rom_bank as u16,
@@ -452,13 +472,13 @@ impl Cartridge {
                     _ => 0xFF,
                 }
             }
-            Mbc::Mbc1 { rom_bank, ram_bank, ram_enabled, banking_mode } => {
+            Mbc::Mbc1 { rom_bank, ram_bank, ram_enabled, banking_mode, is_multicart } => {
                 match addr {
-                    // fixed 16 KiB ROM bank: bank 0 in Mode 0, or bank (ram_bank << 5) in Mode 1
+                    // fixed 16 KiB ROM bank: bank 0 in Mode 0, or bank (ram_bank << 5) in Mode 1 (ram_bank << 4 on multicarts)
                     0x0000..=0x3FFF => {
                         let num_rom_banks = (self.rom.len() / 0x4000).max(1);
                         let raw_bank = if *banking_mode == 1 {
-                            (*ram_bank << 5) as usize
+                            mbc1_rom_bank(0, *ram_bank, *is_multicart) as usize
                         } else {
                             0
                         };
@@ -469,7 +489,7 @@ impl Cartridge {
                     // reading the chosen bank
                     0x4000..=0x7FFF => {
                         let num_rom_banks = (self.rom.len() / 0x4000).max(1);
-                        let raw_bank = ((*ram_bank << 5) | *rom_bank) as usize;
+                        let raw_bank = mbc1_rom_bank(*rom_bank, *ram_bank, *is_multicart) as usize;
                         let bank = raw_bank % num_rom_banks;
                         let relative_addr = (addr - 0x4000) as usize;
                         let rom_addr = (bank * 16384) + relative_addr;
@@ -503,7 +523,7 @@ impl Cartridge {
                         let rom_addr = bank * 0x4000 + ((addr - 0x4000) as usize);
                         self.rom.get(rom_addr).copied().unwrap_or(0xFF)
                     }
-                    // reading from mcb2 internal ram
+                    // reading from mbc2 internal ram
                     0xA000..=0xBFFF => {
                         if *ram_enabled && !self.ram.is_empty() {
                             let ram_addr = ((addr - 0xA000) & 0x01FF) as usize;
@@ -528,10 +548,10 @@ impl Cartridge {
                         self.rom.get(rom_addr).copied().unwrap_or(0xFF)
                     }
 
-                    // RAM o RTC
+                    // RAM or RTC
                     0xA000..=0xBFFF => {
                         if *ram_enabled {
-                            if *ram_bank_or_rtc <= 0x03 && !self.ram.is_empty() { // reding from RAM (0..=3)
+                            if *ram_bank_or_rtc <= 0x03 && !self.ram.is_empty() { // reading from RAM (0..=3)
                                 let ram_addr = (*ram_bank_or_rtc as usize * 8192) + ((addr - 0xA000) as usize);
                                 self.ram.get(ram_addr % self.ram.len()).copied().unwrap_or(0xFF)
                             } else if *ram_bank_or_rtc >= 0x08 && *ram_bank_or_rtc <= 0x0C { // reading from RTC
@@ -584,8 +604,8 @@ impl Cartridge {
                     _ => {},
                 }
             }
-            Mbc::Mbc1 { rom_bank, ram_bank, ram_enabled, banking_mode } => {
-                // if the game tries to write at a rom address the MBC1 chip intercept's it
+            Mbc::Mbc1 { rom_bank, ram_bank, ram_enabled, banking_mode, .. } => {
+                // if the game tries to write at a rom address the MBC1 chip intercepts it
                 match addr {
                     0x0000..=0x1FFF => { *ram_enabled = (val & 0x0F) == 0x0A; }
                     0x2000..=0x3FFF => {
@@ -852,6 +872,34 @@ mod tests {
     }
 
     #[test]
+    fn test_mbc1_multicart() {
+        let mut rom = make_test_rom(0x01, 0x05, 0x00);
+        for (bank, data) in rom.chunks_exact_mut(0x4000).enumerate() {
+            data[0] = bank as u8;
+        }
+        for i in 0..0x30 {
+            rom[0x0104 + i] = i as u8;
+            rom[0x40104 + i] = i as u8;
+        }
+
+        let mut multicart = Cartridge::new(rom.clone()).unwrap();
+        multicart.write(0x4000, 1);
+        multicart.write(0x2000, 0x12);
+        assert_eq!(multicart.rom_bank(), 0x12);
+        assert_eq!(multicart.read(0x4000), 0x12);
+        assert_eq!(multicart.read(0x0000), 0x00);
+        multicart.write(0x6000, 1);
+        assert_eq!(multicart.read(0x0000), 0x10);
+
+        rom[0x40104] = 0xFF;
+        let mut single_game = Cartridge::new(rom).unwrap();
+        single_game.write(0x4000, 1);
+        single_game.write(0x2000, 0x12);
+        assert_eq!(single_game.rom_bank(), 0x32);
+        assert_eq!(single_game.read(0x4000), 0x32);
+    }
+
+    #[test]
     fn test_mbc2_rom_banking() {
         // 256 KiB ROM (code 0x03 = 16 banks), MBC2 (code 0x05), RAM code 0
         let mut rom = make_test_rom(0x05, 0x03, 0x00);
@@ -997,6 +1045,26 @@ mod tests {
         cart.write(0x0000, 0x00);
         assert!(!cart.ram_enabled());
         assert_eq!(cart.read(0xA000), 0xFF);
+    }
+
+    #[test]
+    fn test_rtc_keeps_fractions_of_a_second() {
+        let mut rtc = Rtc::new();
+        for _ in 0..5 {
+            rtc.last_time = rtc.last_time.map(|last| last - std::time::Duration::from_millis(1900));
+            rtc.update_time();
+        }
+        assert_eq!(rtc.seconds, 9);
+    }
+
+    #[test]
+    fn test_rtc_ignores_time_spent_halted() {
+        let mut rtc = Rtc::new();
+        rtc.write_reg(0x0C, 0x40);
+        rtc.last_time = rtc.last_time.map(|last| last - std::time::Duration::from_secs(10));
+        rtc.write_reg(0x0C, 0x00);
+        rtc.update_time();
+        assert_eq!(rtc.seconds, 0);
     }
 
     #[test]

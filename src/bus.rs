@@ -19,6 +19,8 @@ use crate::joypad::Joypad;
 use crate::ppu::Ppu;
 use crate::timer::Timer;
 
+const NR52_SOUND_OFF: u8 = 0x70;
+
 /// Represents the Game Boy memory bus (MMU), routing memory accesses across all 64 KiB of address space.
 pub struct Bus {
     pub cartridge: Cartridge,
@@ -74,6 +76,7 @@ impl Bus {
             0xFF02 => self.sc,
             0xFF04..=0xFF07 => self.timer.read_byte(addr),
             0xFF0F => self.if_flag,
+            0xFF26 => NR52_SOUND_OFF,
             0xFF40 => self.ppu.LCDC,
             0xFF41 => self.ppu.STAT,
             0xFF42 => self.ppu.SCY,
@@ -86,7 +89,7 @@ impl Bus {
             0xFF49 => self.ppu.OBP1,
             0xFF4A => self.ppu.WY,
             0xFF4B => self.ppu.WX,
-            0xFF00..=0xFF7F => 0x00, // other I/O registers
+            0xFF00..=0xFF7F => 0xFF, // other I/O registers
             0xFF80..=0xFFFE => self.hram[(addr - 0xFF80) as usize], // HRAM
             0xFFFF => self.ie,
         }
@@ -165,11 +168,6 @@ mod tests {
 
     fn make_test_bus() -> Bus {
         let mut rom = vec![0; 0x8000];
-        rom[0x0104..0x0134].copy_from_slice(&[
-            0xCE, 0xED, 0x66, 0x66, 0xCC, 0x0D, 0x00, 0x0B, 0x03, 0x73, 0x00, 0x83, 0x00, 0x0C, 0x00, 0x0D,
-            0x00, 0x08, 0x11, 0x1F, 0x88, 0x89, 0x00, 0x0E, 0xDC, 0xCC, 0x6E, 0xE6, 0xDD, 0xDD, 0xD9, 0x99,
-            0xBB, 0xBB, 0x67, 0x63, 0x6E, 0x0E, 0xEC, 0xCC, 0xDD, 0xDC, 0x99, 0x9F, 0xBB, 0xB9, 0x33, 0x3E,
-        ]);
         let mut chk = 0u8;
         for i in 0x0134..=0x014C {
             chk = chk.wrapping_sub(rom[i]).wrapping_sub(1);
@@ -262,5 +260,16 @@ mod tests {
         bus.joypad.key_down(JoypadKey::Right, &mut bus.if_flag);
         assert_eq!(bus.read_byte(0xFF00), 0xEE);
         assert_eq!(bus.if_flag & 0x10, 0x10);
+    }
+    #[test]
+    fn test_unimplemented_io_registers() {
+        let mut bus = make_test_bus();
+
+        for addr in [0xFF03, 0xFF10, 0xFF25, 0xFF30, 0xFF4D, 0xFF7F] {
+            assert_eq!(bus.read_byte(addr), 0xFF, "{addr:#06X}");
+            bus.write_byte(addr, 0x12);
+            assert_eq!(bus.read_byte(addr), 0xFF, "{addr:#06X}");
+        }
+        assert_eq!(bus.read_byte(0xFF26) & 0x8F, 0);
     }
 }

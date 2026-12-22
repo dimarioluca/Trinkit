@@ -12,7 +12,7 @@
 pub struct Timer {
     pub div_counter: u16, // internal 16 bit counter, it gets incremented every clock cycle (8 most significant bits make the DIV, Divider Register)
     pub tima: u8,        // 0xFF05: timer Counter
-    pub tma: u8,         // 0xFF06: timer Modulo (the value used to inizialize TIMA when it overflows)
+    pub tma: u8,         // 0xFF06: timer Modulo (the value used to initialize TIMA when it overflows)
     pub tac: u8,         // 0xFF07: configures timer, bit 2 enables (1) or disables (0) timer, and increments timer speed
     prev_edge: bool,     // Stores previous timer signal state (high/low) to detect a falling edge (1 -> 0 transition)
 }

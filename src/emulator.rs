@@ -73,7 +73,8 @@ pub fn run(rom_path: &str, start_fullscreen: bool) -> Result<(), String> {
     const GB_HEIGHT: u32 = 144;
     const SCALE: f64 = 3.0;
 
-    const FRAME_DURATION: Duration = Duration::from_nanos(1_000_000_000 / 60);
+    const CYCLES_PER_FRAME: u32 = 70_224;
+    const FRAME_DURATION: Duration = Duration::from_nanos(16_742_706);
 
     let event_loop = EventLoop::new().map_err(|e| format!("EventLoop: {e}"))?;
     let window = Arc::new(
@@ -101,7 +102,7 @@ pub fn run(rom_path: &str, start_fullscreen: bool) -> Result<(), String> {
 
     let mut bus = Bus::new(cartridge);
     let mut cpu = Cpu::new();
-    let mut last_frame_time = Instant::now();
+    let mut next_frame_time = Instant::now();
 
     // Initialize Gamepad subsystem (gilrs)
     let mut gilrs = match Gilrs::new() {
@@ -169,7 +170,7 @@ pub fn run(rom_path: &str, start_fullscreen: bool) -> Result<(), String> {
                 let w = new_size.width.max(1);
                 let h = new_size.height.max(1);
                 if let Err(e) = pixels.resize_surface(w, h) {
-                    eprintln!("Errore resize surface {w}x{h}: {e}");
+                    eprintln!("Surface resize error {w}x{h}: {e}");
                 }
             }
             // Window requests next frame redraw
@@ -257,10 +258,14 @@ pub fn run(rom_path: &str, start_fullscreen: bool) -> Result<(), String> {
                 }
 
                 // Run CPU, Timer, and PPU cycles until an entire frame (144 scanlines) is complete
-                while !bus.ppu.frame_ready {
+                let mut lcd_off_cycles = 0;
+                while !bus.ppu.frame_ready && lcd_off_cycles < CYCLES_PER_FRAME {
                     let cycles = cpu.step(&mut bus);
                     bus.timer.step(cycles, &mut bus.if_flag);
                     bus.ppu.step(cycles, &mut bus.if_flag);
+                    if (bus.ppu.LCDC & 0x80) == 0 {
+                        lcd_off_cycles += cycles;
+                    }
                 }
                 bus.ppu.frame_ready = false;
 
@@ -320,7 +325,11 @@ pub fn run(rom_path: &str, start_fullscreen: bool) -> Result<(), String> {
                 let frame = pixels.frame_mut();
                 let src = &bus.ppu.framebuffer;
                 
-                frame.copy_from_slice(src);
+                if (bus.ppu.LCDC & 0x80) == 0 {
+                    frame.fill(0xFF);
+                } else {
+                    frame.copy_from_slice(src);
+                }
 
                 // Render frame onto the GPU
                 if let Err(err) = pixels.render() {
@@ -328,12 +337,14 @@ pub fn run(rom_path: &str, start_fullscreen: bool) -> Result<(), String> {
                     elwt.exit();
                 }
 
-                // Sleep to maintain 60 FPS
-                let elapsed = last_frame_time.elapsed();
-                if elapsed < FRAME_DURATION {
-                    std::thread::sleep(FRAME_DURATION - elapsed);
+                // Sleep to maintain 59.73 FPS
+                next_frame_time += FRAME_DURATION;
+                let now = Instant::now();
+                if next_frame_time > now {
+                    std::thread::sleep(next_frame_time - now);
+                } else {
+                    next_frame_time = now;
                 }
-                last_frame_time = Instant::now();
             }
             
             // Request redraw on idle to keep the emulator running at display refresh rate
