@@ -47,7 +47,7 @@ mod tests {
 
     fn temporary_path(name: &str) -> PathBuf {
         std::env::temp_dir()
-            .join(format!("gb_emulator_{name}_{}", std::process::id()))
+            .join(format!("trinkit_{name}_{}", std::process::id()))
             .join("settings.json")
     }
 

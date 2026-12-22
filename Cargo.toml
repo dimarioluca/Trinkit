@@ -1,10 +1,10 @@
 [package]
-name = "GB_Emulator"
+name = "trinkit"
 version = "0.1.0"
 edition = "2024"
 description = "A Game Boy (DMG) emulator written in Rust, with a graphical launcher"
 license = "GPL-3.0-only"
-repository = "https://github.com/dimarioluca/GB_Emulator"
+repository = "https://github.com/dimarioluca/Trinkit"
 
 [dependencies]
 pixels = "0.17"
@@ -24,3 +24,4 @@ serde_json = "1"
 
 [build-dependencies]
 slint-build = "1.8"
+winresource = "0.1"

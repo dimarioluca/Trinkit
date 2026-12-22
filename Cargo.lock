@@ -3,25 +3,6 @@
 version = 4
 
 [[package]]
-name = "GB_Emulator"
-version = "0.1.0"
-dependencies = [
- "crc32fast",
- "directories",
- "gilrs",
- "image",
- "pixels",
- "rfd",
- "rodio",
- "serde",
- "serde_json",
- "slint",
- "slint-build",
- "ureq",
- "winit 0.29.15",
-]
-
-[[package]]
 name = "ab_glyph"
 version = "0.2.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5413,6 +5394,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "trinkit"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "directories",
+ "gilrs",
+ "image",
+ "pixels",
+ "rfd",
+ "rodio",
+ "serde",
+ "serde_json",
+ "slint",
+ "slint-build",
+ "ureq",
+ "winit 0.29.15",
+ "winresource",
+]
+
+[[package]]
 name = "ttf-parser"
 version = "0.25.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6749,6 +6750,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "23b97319f7b8343df12cc98938e5c3eb436064524c8d2b4e30a1d3a36eecdf81"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "winresource"
+version = "0.1.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a2bc6d36480b829272a5bdabf08e6dca8004761c1da7e35efef800540c66221b"
+dependencies = [
+ "toml",
+ "version_check",
 ]
 
 [[package]]

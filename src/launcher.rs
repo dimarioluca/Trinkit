@@ -25,7 +25,7 @@ use crate::sounds::{Effect, Sounds};
 
 slint::include_modules!();
 
-const APP_NAME: &str = "GB_Emulator";
+const APP_NAME: &str = "Trinkit";
 const TICK_INTERVAL: Duration = Duration::from_millis(16);
 
 const SELECT_FOLDER_TEXT: &str = "Select Folder";

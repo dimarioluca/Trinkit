@@ -14,9 +14,15 @@ use winit::dpi::LogicalSize;
 use winit::event::{ElementState, Event, KeyEvent, WindowEvent};
 use winit::event_loop::EventLoop;
 use winit::keyboard::{KeyCode, PhysicalKey};
-use winit::window::{Fullscreen, WindowBuilder};
+use winit::window::{Fullscreen, Icon, WindowBuilder};
 
 pub(crate) const STICK_DEADZONE: f32 = 0.5;
+
+fn window_icon() -> Option<Icon> {
+    let logo = image::load_from_memory(include_bytes!("../ui/elements/Logo.png")).ok()?.into_rgba8();
+    let (width, height) = logo.dimensions();
+    Icon::from_rgba(logo.into_raw(), width, height).ok()
+}
 
 pub fn run(rom_path: &str, start_fullscreen: bool) -> Result<(), String> {
     // Read all bytes from the ROM file into memory
@@ -80,6 +86,7 @@ pub fn run(rom_path: &str, start_fullscreen: bool) -> Result<(), String> {
     let window = Arc::new(
         WindowBuilder::new()
             .with_title(format!("Game Boy - {}", cartridge.header.title))
+            .with_window_icon(window_icon())
             .with_inner_size(LogicalSize::new(GB_WIDTH as f64 * SCALE, GB_HEIGHT as f64 * SCALE))
             .with_min_inner_size(LogicalSize::new(GB_WIDTH as f64, GB_HEIGHT as f64))
             .with_fullscreen(start_fullscreen.then_some(Fullscreen::Borderless(None)))

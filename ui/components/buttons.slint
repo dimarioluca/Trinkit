@@ -36,18 +36,93 @@ component Pressable inherits TouchArea {
     @children
 }
 
-export component PadArm inherits Pressable {
-    in property <length> shade-x: 0px;
+component PadArm inherits TouchArea {
+    in property <float> pixel-scale: 3.0;
+    in property <bool> triggered: false;
+    out property <bool> down: root.triggered || (root.enabled && root.pressed);
 
-    clip-width: 11;
-    clip-height: 10;
+    width: 11px * root.pixel-scale;
+    height: 10px * root.pixel-scale;
+    mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+}
 
-    Rectangle {
-        x: root.shade-x;
-        y: 1px * root.pixel-scale + root.sink;
+struct PadPatch {
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+    color: color,
+}
+
+export component DirectionPad inherits Rectangle {
+    in property <float> pixel-scale: 3.0;
+    in property <bool> enabled: true;
+    in property <bool> left-triggered: false;
+    in property <bool> right-triggered: false;
+    callback left-clicked();
+    callback right-clicked();
+
+    property <color> body: #c5ccb8;
+    property <color> outline: #000000;
+    property <color> shadow: #9d9f7f;
+    property <color> pressed-tip: #3d444b;
+    property <color> pressed-base: #4d565e;
+
+    property <[PadPatch]> tilted-left: [
+        { x: 0, y: 2, width: 1, height: 8, color: root.body },
+        { x: 1, y: 1, width: 1, height: 1, color: root.body },
+        { x: 1, y: 10, width: 1, height: 1, color: root.body },
+        { x: 1, y: 2, width: 1, height: 8, color: root.outline },
+        { x: 2, y: 2, width: 4, height: 8, color: root.pressed-tip },
+        { x: 6, y: 2, width: 4, height: 8, color: root.pressed-base },
+    ];
+    property <[PadPatch]> tilted-right: [
+        { x: 20, y: 2, width: 4, height: 8, color: root.pressed-base },
+        { x: 24, y: 2, width: 4, height: 8, color: root.pressed-tip },
+        { x: 28, y: 2, width: 1, height: 8, color: root.outline },
+        { x: 28, y: 1, width: 1, height: 1, color: root.shadow },
+        { x: 29, y: 2, width: 1, height: 7, color: root.shadow },
+        { x: 28, y: 0, width: 1, height: 1, color: root.body },
+        { x: 28, y: 10, width: 1, height: 1, color: root.body },
+        { x: 29, y: 9, width: 1, height: 1, color: root.body },
+        { x: 30, y: 2, width: 1, height: 7, color: root.body },
+    ];
+
+    width: 32px * root.pixel-scale;
+    height: 11px * root.pixel-scale;
+
+    left := PadArm {
+        pixel-scale: root.pixel-scale;
+        x: 0px;
+        y: 1px * root.pixel-scale;
+        triggered: root.left-triggered;
+        enabled: root.enabled;
+        clicked => { root.left-clicked(); }
+    }
+
+    right := PadArm {
+        pixel-scale: root.pixel-scale;
+        x: 19px * root.pixel-scale;
+        y: 1px * root.pixel-scale;
+        triggered: root.right-triggered;
+        enabled: root.enabled;
+        clicked => { root.right-clicked(); }
+    }
+
+    for patch in left.down ? root.tilted-left : right.down ? root.tilted-right : []: Rectangle {
+        x: patch.x * 1px * root.pixel-scale;
+        y: patch.y * 1px * root.pixel-scale;
+        width: patch.width * 1px * root.pixel-scale;
+        height: patch.height * 1px * root.pixel-scale;
+        background: patch.color;
+    }
+
+    if root.enabled && !left.down && !right.down && (left.has-hover || right.has-hover): Rectangle {
+        x: (left.has-hover ? 1px : 19px) * root.pixel-scale;
+        y: 2px * root.pixel-scale;
         width: 10px * root.pixel-scale;
         height: 8px * root.pixel-scale;
-        background: root.shade;
+        background: #ffffff40;
     }
 }
 

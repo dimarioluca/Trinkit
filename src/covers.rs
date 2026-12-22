@@ -823,7 +823,7 @@ game (
     fn covers_work_when_snapshots_are_not_reachable() {
         const CRC: u32 = 0x00AB_CDEF;
         let cache_dir =
-            std::env::temp_dir().join(format!("gb_emulator_covers_{}", std::process::id()));
+            std::env::temp_dir().join(format!("trinkit_covers_{}", std::process::id()));
         let cover = RgbaImage::from_pixel(32, 32, image::Rgba([200, 40, 40, 255]));
         store(
             &cache_dir.join("covers").join(format!("{CRC:08X}.png")),

@@ -4,3 +4,7 @@ plan.md
 architettura.pdf
 /roms
 /ui_prototypes
+cache/
+settings.json
+settings.partial
+trinkit.exe

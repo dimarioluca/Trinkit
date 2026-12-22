@@ -1,5 +1,5 @@
 import { GameEntry, Control } from "types.slint";
-import { PadArm, RoundButton, PillButton } from "buttons.slint";
+import { DirectionPad, RoundButton, PillButton } from "buttons.slint";
 import { MiniCartridge } from "cartridge.slint";
 
 export component DmgBack inherits Rectangle {
@@ -101,27 +101,15 @@ export component DMGFront inherits Rectangle {
             }
         }
 
-        PadArm {
+        DirectionPad {
             pixel-scale: root.pixel-scale;
-            clip-x: 7;
-            clip-y: 103;
             x: 7px * root.pixel-scale;
-            y: 103px * root.pixel-scale;
-            shade-x: 1px * root.pixel-scale;
-            triggered: root.flashed == Control.left;
+            y: 102px * root.pixel-scale;
+            left-triggered: root.flashed == Control.left;
+            right-triggered: root.flashed == Control.right;
             enabled: root.can-navigate;
-            clicked => { root.prev-rom(); }
-        }
-
-        PadArm {
-            pixel-scale: root.pixel-scale;
-            clip-x: 26;
-            clip-y: 103;
-            x: 26px * root.pixel-scale;
-            y: 103px * root.pixel-scale;
-            triggered: root.flashed == Control.right;
-            enabled: root.can-navigate;
-            clicked => { root.next-rom(); }
+            left-clicked => { root.prev-rom(); }
+            right-clicked => { root.next-rom(); }
         }
 
         RoundButton {
