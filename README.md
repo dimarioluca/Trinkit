@@ -19,6 +19,18 @@ Trinkit runs games made for the original Game Boy (DMG) on your computer. You pi
 > [!IMPORTANT]
 > **No games are included.** This repository contains no ROMs, no boot ROMs, no game covers and no other copyrighted game material. The emulator is meant only for games you have obtained legally: copies you dumped yourself from cartridges you own, or homebrew ROMs shared by their authors.
 
+### Download
+
+Get the latest version from the [Releases page](https://github.com/dimarioluca/Trinkit/releases/latest).
+
+| System | File |
+|---|---|
+| Windows (64-bit) | `trinkit-windows-x86_64.zip` |
+| Linux (64-bit) | `trinkit-linux-x86_64.tar.gz` |
+| macOS (Apple Silicon) | `trinkit-macos-arm64.tar.gz` |
+
+Extract the archive and run `trinkit.exe` on Windows, or `./trinkit` from a terminal on Linux and macOS.
+
 ### Supported cartridges
 
 | Cartridge |
@@ -39,9 +51,9 @@ Trinkit runs games made for the original Game Boy (DMG) on your computer. You pi
 
 ## Using the app
 
-The app is developed and tested on Windows and Linux. The libraries it uses also support macOS, but it has not been tested there and you will have to build it yourself.
+The app is developed and tested on Windows and Linux. The macOS build is untested and unsigned: macOS blocks it the first time, and you can allow it in **System Settings → Privacy & Security**.
 
-1. **Open `trinkit.exe`.** A terminal window with log messages opens too: this is normal.
+1. **Open Trinkit.**
 2. **Choose your ROM folder** by pressing `Tab`. The launcher lists the `.gb` and `.gbc` files in that folder. It does not look inside subfolders or zip files.
 3. **Decide about game covers.** The first time, the app asks whether it may download them. You can change your mind at any time with `C`.
 4. **Pick a game** with `◄` and `►`, then press `Enter` to play. Press `Enter` again to skip the animation.

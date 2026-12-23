@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-22.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev libfontconfig1-dev libxkbcommon-dev pkg-config
+
+      - name: Build
+        run: cargo build --release --locked
+        env:
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path target/release/trinkit.exe, LICENSE, README.md -DestinationPath trinkit-windows-x86_64.zip
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cp target/release/trinkit .
+          tar -czf trinkit-linux-x86_64.tar.gz trinkit LICENSE README.md
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cp target/release/trinkit .
+          tar -czf trinkit-macos-arm64.tar.gz trinkit LICENSE README.md
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ runner.os }}
+          path: trinkit-*.*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+
+      - name: Create draft release
+        run: >
+          gh release create "$GITHUB_REF_NAME" trinkit-*
+          --repo "$GITHUB_REPOSITORY"
+          --title "Trinkit $GITHUB_REF_NAME"
+          --notes "The macOS build is untested and unsigned."
+          --generate-notes
+          --draft
+        env:
+          GH_TOKEN: ${{ github.token }}
