@@ -31,7 +31,7 @@ Trinkit runs games made for the original Game Boy (DMG) on your computer. You pi
 
 ### Not available
 
-- **Game audio.** Games are silent for now I may add it in the future, if I have the time to implement it.
+- **Game audio.** Games are silent for now. I may add it in the future, if I have the time to implement it.
 - **Game Boy Color.** Color games that also work on the original Game Boy run in shades of grey. Color-only games do not work.
 - **Other cartridge chips,** such as MBC6, MBC7, HuC1, HuC3 and the Game Boy Camera.
 - **Link cable.**
