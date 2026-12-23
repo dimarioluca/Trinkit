@@ -83,16 +83,26 @@ pub fn run(rom_path: &str, start_fullscreen: bool) -> Result<(), String> {
     const FRAME_DURATION: Duration = Duration::from_nanos(16_742_706);
 
     let event_loop = EventLoop::new().map_err(|e| format!("EventLoop: {e}"))?;
-    let window = Arc::new(
-        WindowBuilder::new()
-            .with_title(format!("Game Boy - {}", cartridge.header.title))
-            .with_window_icon(window_icon())
-            .with_inner_size(LogicalSize::new(GB_WIDTH as f64 * SCALE, GB_HEIGHT as f64 * SCALE))
-            .with_min_inner_size(LogicalSize::new(GB_WIDTH as f64, GB_HEIGHT as f64))
-            .with_fullscreen(start_fullscreen.then_some(Fullscreen::Borderless(None)))
-            .build(&event_loop)
-            .map_err(|e| format!("Window: {e}"))?,
-    );
+    let base_builder = WindowBuilder::new()
+        .with_title(format!("Game Boy - {}", cartridge.header.title))
+        .with_window_icon(window_icon())
+        .with_inner_size(LogicalSize::new(GB_WIDTH as f64 * SCALE, GB_HEIGHT as f64 * SCALE))
+        .with_min_inner_size(LogicalSize::new(GB_WIDTH as f64, GB_HEIGHT as f64))
+        .with_fullscreen(start_fullscreen.then_some(Fullscreen::Borderless(None)));
+
+    #[cfg(target_os = "linux")]
+    let final_builder = {
+        use winit::platform::wayland::WindowBuilderExtWayland;
+        use winit::platform::x11::WindowBuilderExtX11;
+
+        let wayland_builder = WindowBuilderExtWayland::with_name(base_builder, "trinkit", "trinkit");
+        WindowBuilderExtX11::with_name(wayland_builder, "trinkit", "trinkit")
+    };
+
+    #[cfg(not(target_os = "linux"))]
+    let final_builder = base_builder;
+
+    let window = Arc::new(final_builder.build(&event_loop).map_err(|e| format!("Window: {e}"))?);
 
     let window_size = window.inner_size();
     let surface_texture = SurfaceTexture::new(window_size.width, window_size.height, Arc::clone(&window));
